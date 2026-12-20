@@ -6,6 +6,7 @@ import { Magnetic } from '../components/motion/Magnetic'
 import { SplitText } from '../components/motion/SplitText'
 import { Counter } from '../components/motion/Counter'
 import { BikePhoto } from '../components/BikePhoto'
+import { BgVideo } from '../components/BgVideo'
 import { Reveal } from '../components/ui/Reveal'
 import { Skeleton } from '../components/ui/Feedback'
 import { useApi } from '../hooks/useApi'
@@ -38,10 +39,9 @@ function Hero({ bike, content }: { bike?: Motorcycle; content: Record<string, st
       {/* cinematic photo */}
       <motion.div className="absolute inset-0" style={{ scale: bgScale, y: bgY }}>
         <motion.div className="absolute -inset-6" style={{ x: px, y: py }}>
-          {bike?.imageUrl ? (
-            <motion.img src={bike.imageUrl} alt="" fetchPriority="high" decoding="async" initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }} className="h-full w-full object-cover object-[60%_50%]" />
-          ) : <div className="h-full w-full grid-bg opacity-70" />}
+          <motion.div className="h-full w-full" initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }}>
+            <BgVideo src="/videos/hero-ride.mp4" srcSmall="/videos/hero-ride-sm.mp4" poster="/videos/hero-ride.jpg" className="h-full w-full" />
+          </motion.div>
         </motion.div>
       </motion.div>
       {/* grade */}
@@ -73,7 +73,7 @@ function Hero({ bike, content }: { bike?: Motorcycle; content: Record<string, st
             <motion.div className="pointer-events-auto hidden md:flex lg:justify-end" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3, duration: 1 }}>
               <Link to={`/motorcycles/${bike.slug}`} data-cursor="View" className="group flex items-end gap-6 border-l border-white/20 pl-6">
                 <div>
-                  <p className="eyebrow !text-[10px]">In frame</p>
+                  <p className="eyebrow !text-[10px]">Featured</p>
                   <p className="display text-3xl mt-1 group-hover:text-signal transition-colors">{bike.brand} {bike.name}</p>
                 </div>
                 <p className="font-mono text-[11px] text-mute pb-1">{bike.engineCc} CC{bike.power ? ` · ${bike.power.split('@')[0].trim()}` : ''}</p>
@@ -82,7 +82,7 @@ function Hero({ bike, content }: { bike?: Motorcycle; content: Record<string, st
           )}
         </div>
         <div className="mt-10 hidden sm:flex items-center justify-between font-mono text-[10px] tracking-[0.2em] text-dim">
-          <span>{bike?.imageCredit ? `PHOTO · ${bike.imageCredit.toUpperCase()}` : 'MOVE YOUR CURSOR'}</span>
+          <span>FOOTAGE · PEXELS</span>
           <span className="flex items-center gap-3">SCROLL <span className="relative h-px w-16 bg-line-strong overflow-hidden"><span className="absolute inset-y-0 w-1/4 bg-signal" style={{ animation: 'scan 2.2s ease-in-out infinite' }} /></span></span>
         </div>
       </motion.div>
@@ -333,7 +333,7 @@ function Process() {
 }
 
 /* ───────────────────────── TRACK CTA (full-screen photo) ───────────────────────── */
-function TrackCta({ bike }: { bike?: Motorcycle }) {
+function TrackCta() {
   const nav = useNavigate()
   const [trackId, setTrackId] = useState('')
   const ref = useRef<HTMLElement>(null)
@@ -342,9 +342,10 @@ function TrackCta({ bike }: { bike?: Motorcycle }) {
   return (
     <section ref={ref} className="relative min-h-[90svh] flex items-end overflow-hidden grain">
       <motion.div className="absolute -inset-y-[14%] inset-x-0" style={{ y }}>
-        {bike ? <BikePhoto bike={bike} className="h-full w-full" sizes="100vw" /> : <div className="h-full grid-bg" />}
+        <BgVideo src="/videos/rider.mp4" poster="/videos/rider.jpg" className="h-full w-full" />
       </motion.div>
       <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/30" />
+      <p className="absolute right-4 top-4 z-[2] font-mono text-[9px] tracking-wider text-fg/50">FOOTAGE © PAVEL DANILYUK / PEXELS</p>
       <div className="relative z-[2] container-x pb-20 sm:pb-28 w-full grid lg:grid-cols-2 gap-10 items-end">
         <div>
           <p className="eyebrow mb-4">Already applied?</p>
@@ -385,7 +386,7 @@ export default function Home() {
       <Numbers bike={pick(0)} />
       <Why bike={pick(1)} />
       <Process />
-      <TrackCta bike={pick(2)} />
+      <TrackCta />
     </>
   )
 }

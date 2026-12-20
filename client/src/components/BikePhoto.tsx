@@ -9,9 +9,11 @@ export function BikePhoto({ bike, className = '', sizes, eager = false, fit = 'c
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const accent = bike.colors[0]?.hex ?? '#333'
+  // Callers may position the frame themselves (e.g. `absolute inset-0`); only default to `relative` otherwise.
+  const pos = /\b(absolute|fixed|sticky)\b/.test(className) ? '' : 'relative '
   if (!bike.imageUrl || failed) {
     return (
-      <div className={`relative overflow-hidden bg-ink-900 ${className}`} role="img" aria-label={`${bike.brand} ${bike.name} — photo coming soon`}>
+      <div className={`${pos}overflow-hidden bg-ink-900 ${className}`} role="img" aria-label={`${bike.brand} ${bike.name} — photo coming soon`}>
         <div className="absolute inset-0 opacity-50" style={{ background: `radial-gradient(ellipse at 70% 60%, ${accent}55, transparent 60%)` }} />
         <div className="absolute inset-0 grid-bg opacity-40" />
         <p className="absolute left-5 bottom-4 display text-[13vw] sm:text-7xl text-white/[0.06] leading-none select-none">{bike.name}</p>
@@ -20,7 +22,7 @@ export function BikePhoto({ bike, className = '', sizes, eager = false, fit = 'c
     )
   }
   return (
-    <div className={`relative overflow-hidden bg-ink-900 ${className}`}>
+    <div className={`${pos}overflow-hidden bg-ink-900 ${className}`}>
       {!loaded && <div className="absolute inset-0 skeleton" />}
       <img src={bike.imageUrl} alt={`${bike.brand} ${bike.name}`} sizes={sizes} loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'}
         onLoad={() => setLoaded(true)} onError={() => setFailed(true)}

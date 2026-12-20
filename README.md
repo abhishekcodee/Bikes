@@ -113,13 +113,21 @@ Admin: `/admin` (analytics) · `/admin/applications[/:id]` · `/admin/users` · 
   ```
   Set `WIKIMEDIA_CONTACT` (a URL or email) as Wikimedia's API etiquette asks; anonymous bulk clients get rate-limited.
   Credits ("photographer / Wikimedia Commons, licence") are displayed on every image, as the licences require.
-  Photos without an image show a typographic placeholder that says "Photo coming soon", never a fake picture.
+  The four catalogue photos shipped in `client/public/images/bikes/` are from **Pexels** (Pexels License: free for commercial use,
+  no attribution required, credited anyway). Sources are listed in `client/public/images/bikes/credits.json`. To swap one, replace the file
+  (or upload in admin). Note: the KTM shot shows the previous-generation 390 Duke; replace it with a current-generation photo when you have one.
+  Bikes without an image show a typographic placeholder that says "Photo coming soon", never a fake picture.
 * **3D models** – upload a licensed binary glTF (`.glb`, ≤ 40 MB) in **Admin → Motorcycles → 3D model → Upload .GLB**. The
   motorcycle page then offers a **3D viewer** (orbit, zoom, front/side/rear/top, auto-rotate, live paint). `BikeModel` auto-scales the asset,
   sits it on the floor and recolours materials named `paint`, `body`, `tank`, `fairing`, `livery` or `color`. Good sources: manufacturer
   press kits, Sketchfab (check the licence; CC BY needs credit), CGTrader/TurboSquid (paid). Prefer Draco/Meshopt-compressed files under ~10 MB.
+* **Video** – the hero plays real riding footage (`client/public/videos/hero-ride.mp4`, 1080p ≈ 8 MB; `hero-ride-sm.mp4` 480p ≈ 1.7 MB
+  for screens under 768 px). The tracking section plays `rider.mp4`. All are Pexels clips, trimmed, muted and H.264 with faststart;
+  see `client/public/videos/CREDITS.md`. `BgVideo` shows only the poster frame when reduced motion or Data Saver is on, and pauses
+  videos that are off-screen. To replace a clip, keep it short (≤ 10 s), muted and loopable, then re-encode, e.g.
+  `ffmpeg -i in.mp4 -t 10 -an -vf scale=1920:-2 -c:v libx264 -crf 26 -pix_fmt yuv420p -movflags +faststart hero-ride.mp4`.
 * **Hero 3D** – a floating, mouse- and scroll-reactive 3D registration plate and documents (`HeroScene.tsx`), rendered on a transparent
-  canvas over the cinematic photo. Its textures are drawn on a canvas at runtime, so there are no extra downloads.
+  canvas over the hero footage. Its textures are drawn on a canvas at runtime, so there are no extra downloads.
 * **Motion** – Framer Motion for scroll-linked transforms (hero parallax, horizontal showroom, sticky process story, clip-reveal images),
   masked text reveals, counters, magnetic buttons, page transitions and a first-visit preloader. Lenis provides inertial smooth scrolling on
   mouse/trackpad only. Touch devices keep native scrolling, and `prefers-reduced-motion` turns smooth scrolling and the custom cursor off.
