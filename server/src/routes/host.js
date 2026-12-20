@@ -122,6 +122,15 @@ async function ownBike(req, id, db = { query }) {
   return rows[0];
 }
 
+// Listings the platform admin adds to its own fleet skip the review queue once they have a photo.
+async function autoApproveAdmin(req, id) {
+  if (req.user.role !== 'admin') return false;
+  const r = await query(
+    `UPDATE rental_bikes SET status='approved', reviewed_by=$2, reviewed_at=now(), updated_at=now()
+     WHERE id=$1 AND status<>'approved' AND EXISTS (SELECT 1 FROM rental_bike_images i WHERE i.bike_id=$1)`, [id, req.user.id]);
+  return r.rowCount > 0;
+}
+
 const fullBike = async (id) => serializeBike((await query(`SELECT ${BIKE_SELECT} ${BIKE_FROM} WHERE b.id=$1`, [id])).rows[0], { full: true });
 
 router.get('/bikes', async (req, res) => {
@@ -149,7 +158,7 @@ router.post('/bikes', async (req, res) => {
   if (count.rows[0].n >= 50) throw conflict('You can list up to 50 bikes. Contact support for a business account.');
   const ph = COLS.map((_, i) => `$${i + 2}`).join(',');
   const { rows } = await query(`INSERT INTO rental_bikes (owner_id, ${COLS.join(',')}) VALUES ($1, ${ph}) RETURNING id`, [req.user.id, ...values(b)]);
-  res.status(201).json({ message: 'Listing created. Add photos, then it goes to review.', bike: await fullBike(rows[0].id) });
+  res.status(201).json({ message: req.user.role === 'admin' ? 'Listing created. Add a photo and it goes live.' : 'Listing created. Add photos, then it goes to review.', bike: await fullBike(rows[0].id) });
 });
 
 router.put('/bikes/:id', async (req, res) => {
@@ -162,6 +171,7 @@ router.put('/bikes/:id', async (req, res) => {
   const nextStatus = cur.status === 'rejected' || (cur.status === 'approved' && identityChanged) ? 'pending' : cur.status;
   const sets = COLS.map((c, i) => `${c}=$${i + 2}`).join(', ');
   await query(`UPDATE rental_bikes SET ${sets}, status=$${COLS.length + 2}, updated_at=now() WHERE id=$1`, [id, ...values(b), nextStatus]);
+  if (await autoApproveAdmin(req, id)) return res.json({ message: 'Listing saved and live.', bike: await fullBike(id) });
   res.json({ message: nextStatus !== cur.status ? 'Saved. The listing is back in review.' : 'Listing saved.', bike: await fullBike(id) });
 });
 
@@ -200,7 +210,8 @@ router.post('/bikes/:id/images', imageUpload.array('files', 8), async (req, res)
     throw err;
   }
   for (const [i, url] of urls.entries()) await query(`INSERT INTO rental_bike_images (bike_id, url, sort_order) VALUES ($1,$2,$3)`, [id, url, have.last + 1 + i]);
-  res.status(201).json({ message: `${urls.length} photo${urls.length > 1 ? 's' : ''} added.`, bike: await fullBike(id) });
+  const live = await autoApproveAdmin(req, id);
+  res.status(201).json({ message: `${urls.length} photo${urls.length > 1 ? 's' : ''} added.${live ? ' The listing is now live.' : ''}`, bike: await fullBike(id) });
 });
 
 router.put('/bikes/:id/images/order', async (req, res) => {

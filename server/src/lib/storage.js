@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { config } from '../config.js';
 import { badRequest } from './errors.js';
+import { query } from '../db.js';
 
 await fs.mkdir(config.uploadDir, { recursive: true });
 
@@ -31,7 +32,8 @@ export function inspectFile(file) {
 
 export async function saveFile(file, ext) {
   const stored = `${crypto.randomUUID()}.${ext}`;
-  await fs.writeFile(path.join(config.uploadDir, stored), file.buffer, { mode: 0o600 });
+  if (config.fileStorage === 'db') await query(`INSERT INTO document_files (stored_name, data) VALUES ($1,$2)`, [stored, file.buffer]);
+  else await fs.writeFile(path.join(config.uploadDir, stored), file.buffer, { mode: 0o600 });
   return stored;
 }
 
@@ -43,6 +45,13 @@ export function filePath(stored) {
 
 export async function removeFile(stored) {
   await fs.rm(filePath(stored), { force: true });
+  await query(`DELETE FROM document_files WHERE stored_name=$1`, [path.basename(stored)]).catch(() => {});
+}
+
+/** The document's bytes from the database store, or null (FILE_STORAGE=db). */
+export async function readDbFile(stored) {
+  const { rows } = await query(`SELECT data FROM document_files WHERE stored_name=$1`, [path.basename(stored)]);
+  return rows[0]?.data ?? null;
 }
 
 export function safeOriginalName(name) {

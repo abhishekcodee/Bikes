@@ -26,6 +26,8 @@ export const config = {
   // Public catalogue media (photos, GLB models). Separate from private applicant documents.
   mediaDir: env.MEDIA_DIR || new URL('../storage/media', import.meta.url).pathname,
   maxModelMb: Number(env.MAX_MODEL_MB || 40),
+  // 'db' keeps uploads (photos, models, applicant documents) in Postgres, for hosts whose disk is wiped on restart.
+  fileStorage: env.FILE_STORAGE === 'db' ? 'db' : 'disk',
   trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProd ? 1 : 0,
   smtp: {
     host: env.SMTP_HOST,

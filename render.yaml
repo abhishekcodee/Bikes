@@ -26,6 +26,9 @@ services:
         value: /var/data/uploads
       - key: MEDIA_DIR
         value: /var/data/media
+      # Without a disk (free plan), use FILE_STORAGE=db and drop the disk block below.
+      - key: FILE_STORAGE
+        value: disk
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER

@@ -12,6 +12,7 @@ import { ListingBadge } from '../../components/rentals/RentalUI'
 import { HostProfileForm } from './HostOverview'
 import { CATEGORY_LABEL, estimateRental, fromLocalInput, inr, type RentalBike } from '../../lib/rentals'
 import type { Motorcycle } from '../../lib/types'
+import { useHostBase } from '../../lib/hostBase'
 
 type F = Record<string, string>
 const today = () => new Date().toISOString().slice(0, 10)
@@ -124,6 +125,7 @@ export default function BikeEditor() {
   const { id } = useParams()
   const isNew = !id
   const nav = useNavigate()
+  const base = useHostBase()
   const toast = useToast()
   const profile = useApi<{ profile: unknown }>('/host/profile')
   const existing = useApi<{ bike: RentalBike }>(isNew ? null : `/host/bikes/${id}`)
@@ -153,7 +155,7 @@ export default function BikeEditor() {
     try {
       const r = await api<{ message: string; bike: RentalBike }>(isNew ? '/host/bikes' : `/host/bikes/${id}`, { method: isNew ? 'POST' : 'PUT', body })
       toast(r.message, 'success')
-      if (isNew) nav(`/dashboard/host/bikes/${r.bike.id}`, { replace: true }); else { setBike(r.bike); setF(fromBike(r.bike)) }
+      if (isNew) nav(`${base}/bikes/${r.bike.id}`, { replace: true }); else { setBike(r.bike); setF(fromBike(r.bike)) }
     } catch (e2) {
       setErr(e2 as ApiError)
       if ((e2 as ApiError).fields) document.querySelector('[aria-invalid="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -164,7 +166,7 @@ export default function BikeEditor() {
   }
   const remove = async () => {
     if (!window.confirm('Delete this listing permanently?')) return
-    try { const r = await api<{ message: string }>(`/host/bikes/${id}`, { method: 'DELETE' }); toast(r.message, 'success'); nav('/dashboard/host/bikes') } catch (e2) { toast((e2 as Error).message, 'error') }
+    try { const r = await api<{ message: string }>(`/host/bikes/${id}`, { method: 'DELETE' }); toast(r.message, 'success'); nav(`${base}/bikes`) } catch (e2) { toast((e2 as Error).message, 'error') }
   }
 
   if (profile.loading || existing.loading) return <Loader />
@@ -180,7 +182,7 @@ export default function BikeEditor() {
 
   return (
     <>
-      <Link to="/dashboard/host/bikes" className="font-mono text-[11px] tracking-[0.16em] text-dim hover:text-fg">← MY BIKES</Link>
+      <Link to={`${base}/bikes`} className="font-mono text-[11px] tracking-[0.16em] text-dim hover:text-fg">← MY BIKES</Link>
       <PageHead eyebrow={isNew ? 'New listing' : 'Edit listing'} title={isNew ? 'List a bike' : `${bike?.brand ?? ''} ${bike?.model ?? ''}`}
         actions={bike && (<>
           <ListingBadge status={bike.status} paused={bike.isPaused} />

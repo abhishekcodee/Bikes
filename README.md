@@ -169,6 +169,10 @@ Rentals (admin): `/admin/rentals` · `/admin/rentals/listings` · `/admin/rental
 | `rental_refunds` | Refunds per payment: cancellation, deposit, dispute, admin; gateway status (`pending`/`processed`/`failed`) or `recorded` for offline |
 | `rental_disputes` | Raised by rider or host; reviewed and resolved by admin |
 
+**Platform fleet.** Admins can rent out bikes the platform owns from *Admin → Our rental fleet*. It reuses the host
+screens (profile, listings, photos, requests, handover, return); an admin-owned listing goes live as soon as it has a
+photo, without the review queue, and on its bookings the admin acts as the host.
+
 ### Booking lifecycle
 
 ```
@@ -239,7 +243,8 @@ Without SMTP configured in development, OTP codes and status emails are **printe
    *The brief mentions “MySQL-compatible”; this build targets PostgreSQL (also allowed by the brief), which hosted providers offer on free tiers.*
 2. **API on Render** – “New → Blueprint” with `render.yaml`, or a Web Service with root `server`, build `npm ci`, start `npm start`.
    Set `DATABASE_URL`, `DATABASE_SSL=true`, `CLIENT_ORIGIN=https://<your-vercel-domain>`, SMTP variables.
-   `MIGRATE_ON_START=true` applies migrations on boot. Attach a persistent disk and set `UPLOAD_DIR` to it (uploaded documents are lost on redeploy without one).
+   `MIGRATE_ON_START=true` applies migrations on boot. Attach a persistent disk and set `UPLOAD_DIR`/`MEDIA_DIR` to it, **or** set `FILE_STORAGE=db` to keep uploads in
+   PostgreSQL (`004_media_store.sql`) – the option for free instances, whose disk is wiped on every restart.
    Then run `npm run create-admin` from the Render shell.
 3. **Web on Vercel** – import the repo with root directory `client`. Edit `client/vercel.json` and replace
    `YOUR-RENDER-SERVICE.onrender.com` with your API host. Leave `VITE_API_URL` empty.

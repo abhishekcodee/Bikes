@@ -5,19 +5,21 @@ import { ButtonLink } from '../../components/ui/Button'
 import { EmptyState, ErrorState, TableSkeleton } from '../../components/ui/Feedback'
 import { ListingBadge, RentalPhoto } from '../../components/rentals/RentalUI'
 import { CATEGORY_LABEL, inr, type RentalBike } from '../../lib/rentals'
+import { useHostBase } from '../../lib/hostBase'
 
 export default function HostBikes() {
   const { data, loading, error, reload } = useApi<{ bikes: RentalBike[] }>('/host/bikes')
   const list = data?.bikes ?? []
+  const base = useHostBase()
   return (
     <>
-      <PageHead eyebrow="Hosting" title="My listed bikes" actions={<ButtonLink to="/dashboard/host/bikes/new" arrow>List a bike</ButtonLink>}>New and re-submitted listings are reviewed before riders can book them.</PageHead>
+      <PageHead eyebrow="Hosting" title="My listed bikes" actions={<ButtonLink to={`${base}/bikes/new`} arrow>List a bike</ButtonLink>}>New and re-submitted listings are reviewed before riders can book them.</PageHead>
       {loading ? <TableSkeleton cols={4} /> : error ? <ErrorState message={error.message} onRetry={reload} /> : !list.length ? (
-        <EmptyState title="No bikes listed" body="List your first motorcycle or scooter: add real photos, prices and where riders pick it up." action={<ButtonLink to="/dashboard/host/bikes/new" arrow>List a bike</ButtonLink>} />
+        <EmptyState title="No bikes listed" body="List your first motorcycle or scooter: add real photos, prices and where riders pick it up." action={<ButtonLink to={`${base}/bikes/new`} arrow>List a bike</ButtonLink>} />
       ) : (
         <div className="grid md:grid-cols-2 gap-5">
           {list.map((b) => (
-            <Link key={b.id} to={`/dashboard/host/bikes/${b.id}`} className="group border border-line hover:border-line-strong grid grid-cols-[120px_1fr] sm:grid-cols-[160px_1fr]">
+            <Link key={b.id} to={`${base}/bikes/${b.id}`} className="group border border-line hover:border-line-strong grid grid-cols-[120px_1fr] sm:grid-cols-[160px_1fr]">
               <RentalPhoto src={b.images[0]?.url} label={`${b.brand} ${b.model}`} className="h-full min-h-[140px]" />
               <div className="p-5 min-w-0">
                 <div className="flex justify-between gap-2"><p className="eyebrow !text-[10px]">{CATEGORY_LABEL[b.category]} · {b.registrationNumber}</p><ListingBadge status={b.status} paused={b.isPaused} /></div>

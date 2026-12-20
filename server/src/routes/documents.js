@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { query } from '../db.js';
 import { parse, z } from '../lib/validate.js';
 import { notFound } from '../lib/errors.js';
-import { filePath } from '../lib/storage.js';
+import { filePath, readDbFile } from '../lib/storage.js';
 
 const router = Router();
 
@@ -17,13 +17,16 @@ router.get('/:id', async (req, res) => {
   const d = rows[0];
   if (!d || (req.user.role !== 'admin' && d.user_id !== req.user.id)) throw notFound('Document not found.');
   const p = filePath(d.stored_name);
-  if (!fs.existsSync(p)) throw notFound('The file is no longer available.');
+  const onDisk = fs.existsSync(p);
+  const bytes = onDisk ? null : await readDbFile(d.stored_name);
+  if (!onDisk && !bytes) throw notFound('The file is no longer available.');
   const disposition = req.query.inline === '1' ? 'inline' : 'attachment';
   res.setHeader('Content-Type', d.mime_type);
   res.setHeader('Content-Disposition', `${disposition}; filename="${d.original_name.replace(/"/g, '')}"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
-  fs.createReadStream(p).pipe(res);
+  if (bytes) res.send(bytes);
+  else fs.createReadStream(p).pipe(res);
 });
 
 export default router;

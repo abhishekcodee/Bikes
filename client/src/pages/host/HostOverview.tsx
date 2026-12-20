@@ -10,6 +10,7 @@ import { Input, Select, Textarea, FormError } from '../../components/ui/Field'
 import { ErrorState, Loader, EmptyState } from '../../components/ui/Feedback'
 import { BookingRows } from '../../components/rentals/BookingRows'
 import { inr, type Booking } from '../../lib/rentals'
+import { useHostBase } from '../../lib/hostBase'
 
 interface Summary {
   profile: { displayName: string; providerType: 'individual' | 'business'; about: string | null } | null
@@ -67,6 +68,7 @@ function EarningsChart({ data }: { data: Summary['monthly'] }) {
 
 export default function HostOverview() {
   const { user } = useAuth()
+  const base = useHostBase()
   const s = useApi<Summary>('/host/summary')
   const req = useApi<{ bookings: Booking[] }>('/host/bookings?group=requests')
   if (s.loading && !s.data) return <Loader />
@@ -85,16 +87,16 @@ export default function HostOverview() {
   }
 
   const tiles = [
-    ['Earned', inr(d.earnings.earned), 'Completed rentals', '/dashboard/host/bookings?tab=history'],
-    ['Upcoming earnings', inr(d.earnings.pending), 'Confirmed and active', '/dashboard/host/bookings?tab=upcoming'],
-    ['This month', inr(d.earnings.this_month), new Date().toLocaleDateString('en-IN', { month: 'long' }), '/dashboard/host/bookings?tab=history'],
-    ['Requests', String(d.bookings.requested ?? 0), 'Waiting for you', '/dashboard/host/bookings?tab=requests'],
-    ['On ride', String(d.bookings.active ?? 0), 'Bikes out now', '/dashboard/host/bookings?tab=active'],
-    ['Live listings', String(d.listings.approved - d.listings.paused), `${d.listings.pending} in review`, '/dashboard/host/bikes'],
+    ['Earned', inr(d.earnings.earned), 'Completed rentals', `${base}/bookings?tab=history`],
+    ['Upcoming earnings', inr(d.earnings.pending), 'Confirmed and active', `${base}/bookings?tab=upcoming`],
+    ['This month', inr(d.earnings.this_month), new Date().toLocaleDateString('en-IN', { month: 'long' }), `${base}/bookings?tab=history`],
+    ['Requests', String(d.bookings.requested ?? 0), 'Waiting for you', `${base}/bookings?tab=requests`],
+    ['On ride', String(d.bookings.active ?? 0), 'Bikes out now', `${base}/bookings?tab=active`],
+    ['Live listings', String(d.listings.approved - d.listings.paused), `${d.listings.pending} in review`, `${base}/bikes`],
   ]
   return (
     <>
-      <PageHead eyebrow={`Hosting · ${d.profile.displayName}`} title="Host overview" actions={<ButtonLink to="/dashboard/host/bikes/new" arrow>List a bike</ButtonLink>}>
+      <PageHead eyebrow={`Hosting · ${d.profile.displayName}`} title="Host overview" actions={<ButtonLink to={`${base}/bikes/new`} arrow>List a bike</ButtonLink>}>
         Figures come from your bookings. Earnings are rental amounts{d.earnings.commission_paid ? ' after platform commission' : ''} plus any deposit you kept.
       </PageHead>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-px bg-line border border-line mb-12">
@@ -107,8 +109,8 @@ export default function HostOverview() {
       <div className="grid xl:grid-cols-[1.4fr_1fr] gap-10">
         <section className="border border-line p-6"><EarningsChart data={d.monthly} /></section>
         <section>
-          <div className="flex items-baseline justify-between mb-4"><h2 className="display text-3xl">New requests</h2><Link to="/dashboard/host/bookings" className="text-sm text-mute hover:text-fg">All →</Link></div>
-          {req.data?.bookings.length ? <BookingRows bookings={req.data.bookings.slice(0, 4)} base="/dashboard/host/bookings" show="rider" />
+          <div className="flex items-baseline justify-between mb-4"><h2 className="display text-3xl">New requests</h2><Link to={`${base}/bookings`} className="text-sm text-mute hover:text-fg">All →</Link></div>
+          {req.data?.bookings.length ? <BookingRows bookings={req.data.bookings.slice(0, 4)} base={`${base}/bookings`} show="rider" />
             : <EmptyState icon="inbox" title="No requests right now" body={d.listings.approved ? 'New requests show up here and in your notifications.' : 'Requests start once a listing is approved.'} />}
         </section>
       </div>

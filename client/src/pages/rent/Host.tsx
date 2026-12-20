@@ -21,7 +21,7 @@ export default function Host() {
   const ref = useRef<HTMLElement>(null)
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
   const y = useTransform(scrollYProgress, [0, 1], ['0%', '20%'])
-  const start = user ? (user.role === 'admin' ? '/admin/rentals' : '/dashboard/host/bikes/new') : `/login?next=${encodeURIComponent('/dashboard/host/bikes/new')}`
+  const start = user ? (user.role === 'admin' ? '/admin/fleet/bikes/new' : '/dashboard/host/bikes/new') : `/login?next=${encodeURIComponent('/dashboard/host/bikes/new')}`
   const m = meta.data
 
   return (

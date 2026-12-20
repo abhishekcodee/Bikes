@@ -19,6 +19,7 @@ import bookingRoutes from './routes/bookings.js';
 import adminRentalRoutes from './routes/admin-rentals.js';
 import paymentWebhook from './routes/payments-webhook.js';
 import { pool } from './db.js';
+import { serveDbMedia } from './lib/media.js';
 
 export function createApp() {
   const app = express();
@@ -38,9 +39,10 @@ export function createApp() {
 
   // Public catalogue media: immutable random filenames, so cache aggressively.
   app.use('/api/media', express.static(config.mediaDir, {
-    fallthrough: false, immutable: true, maxAge: '365d', dotfiles: 'deny', index: false,
+    fallthrough: true, immutable: true, maxAge: '365d', dotfiles: 'deny', index: false,
     setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
   }));
+  app.get('/api/media/:name', serveDbMedia);
 
   app.use('/api', apiLimiter, originGuard, loadUser);
   app.use('/api', publicRoutes);

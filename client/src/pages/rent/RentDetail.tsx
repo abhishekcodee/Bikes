@@ -125,7 +125,7 @@ function BookingPanel({ bike, meta, isOwner }: { bike: RentalBike; meta: RentalM
         </div>
 
         {isOwner ? (
-          <div className="border-t border-line pt-4"><p className="text-sm text-mute">This is your listing.</p><ButtonLink to={`/dashboard/host/bikes/${bike.id}`} variant="outline" className="w-full mt-3">Manage listing</ButtonLink></div>
+          <div className="border-t border-line pt-4"><p className="text-sm text-mute">This is your listing.</p><ButtonLink to={user?.role === 'admin' ? `/admin/fleet/bikes/${bike.id}` : `/dashboard/host/bikes/${bike.id}`} variant="outline" className="w-full mt-3">Manage listing</ButtonLink></div>
         ) : !user ? (
           <ButtonLink to={`/login?next=${encodeURIComponent(next)}`} size="lg" arrow className="w-full">Sign in to book</ButtonLink>
         ) : user.role === 'admin' ? (

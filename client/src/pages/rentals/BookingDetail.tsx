@@ -11,6 +11,7 @@ import { Modal } from '../../components/ui/Modal'
 import { ErrorState, Loader } from '../../components/ui/Feedback'
 import { BookingBadge, RentalPhoto } from '../../components/rentals/RentalUI'
 import { STATUS_LABEL, fmtSpan, fmtWhen, inr, type Booking } from '../../lib/rentals'
+import { useHostBase } from '../../lib/hostBase'
 
 type Res = { booking: Booking; message?: string }
 type Dialog = null | 'reject' | 'cancel' | 'start' | 'complete' | 'dispute' | 'refund' | 'accept'
@@ -25,6 +26,7 @@ const Row = ({ k, v, strong }: { k: ReactNode; v: ReactNode; strong?: boolean })
 export default function BookingDetail({ admin = false }: { admin?: boolean }) {
   const { id } = useParams()
   const toast = useToast()
+  const hostBase = useHostBase()
   const { data, error, loading, reload, setData } = useApi<Res>(`/bookings/${id}`)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [busy, setBusy] = useState(false)
@@ -74,7 +76,7 @@ export default function BookingDetail({ admin = false }: { admin?: boolean }) {
     if (['requested', 'accepted', 'confirmed', 'active'].includes(b.status)) actions.push(<Button key="ac" variant="danger" onClick={() => open('cancel')}>Cancel as support</Button>)
     if (netPaid > 0) actions.push(<Button key="rf" variant="outline" onClick={() => open('refund')}>Issue refund</Button>)
   }
-  if (role !== 'admin' && b.status !== 'requested' && b.status !== 'expired') actions.push(<Button key="dp" variant="ghost" onClick={() => open('dispute')}>Report a problem</Button>)
+  if (role !== 'admin' && !admin && b.status !== 'requested' && b.status !== 'expired') actions.push(<Button key="dp" variant="ghost" onClick={() => open('dispute')}>Report a problem</Button>)
   if (canInvoice) actions.push(<Button key="inv" variant="ghost" onClick={() => download(`/bookings/${b.id}/invoice`, `invoice-${b.bookingNo}.pdf`).catch((e) => toast(e.message, 'error'))}>Invoice PDF</Button>)
 
   const cancelPreview = role === 'customer'
@@ -82,7 +84,7 @@ export default function BookingDetail({ admin = false }: { admin?: boolean }) {
       : now <= +freeUntil ? `You will get the full ${inr(netPaid)} back.` : `Free cancellation ended ${fmtDateTime(freeUntil.toISOString())}. Only the ${inr(Math.min(b.deposit, netPaid))} deposit is refunded.`
     : netPaid > 0 ? `The rider is refunded the full ${inr(netPaid)}.` : 'Nothing has been paid yet.'
   const deduction = Math.max(0, Math.min(b.deposit, Number(f('deduction') || 0)))
-  const backLink = role === 'owner' ? '/dashboard/host/bookings' : role === 'admin' ? '/admin/rentals/bookings' : '/dashboard/rentals'
+  const backLink = admin ? '/admin/rentals/bookings' : role === 'owner' ? `${hostBase}/bookings` : role === 'admin' ? '/admin/rentals/bookings' : '/dashboard/rentals'
 
   return (
     <>

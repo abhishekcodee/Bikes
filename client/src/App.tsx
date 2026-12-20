@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import { ToastProvider } from './lib/toast'
 import { SiteLayout, ScrollManager } from './components/layout/SiteLayout'
@@ -8,6 +8,7 @@ import { Loader } from './components/ui/Feedback'
 import { SmoothScroll } from './components/motion/SmoothScroll'
 import { Cursor } from './components/motion/Cursor'
 import { Preloader } from './components/motion/Preloader'
+import { HostBaseContext } from './lib/hostBase'
 
 const Home = lazy(() => import('./pages/Home'))
 const Motorcycles = lazy(() => import('./pages/Motorcycles'))
@@ -110,6 +111,14 @@ export default function App() {
                 <Route path="rentals/bookings/:id" element={<BookingDetail admin />} />
                 <Route path="rentals/disputes" element={<AdminRentalDisputes />} />
                 <Route path="rentals/hosts" element={<AdminRentalHosts />} />
+                <Route path="fleet" element={<HostBaseContext.Provider value="/admin/fleet"><Outlet /></HostBaseContext.Provider>}>
+                  <Route index element={<HostOverview />} />
+                  <Route path="bikes" element={<HostBikes />} />
+                  <Route path="bikes/new" element={<BikeEditor />} />
+                  <Route path="bikes/:id" element={<BikeEditor />} />
+                  <Route path="bookings" element={<HostBookings />} />
+                  <Route path="bookings/:id" element={<BookingDetail />} />
+                </Route>
               </Route>
             </Routes>
           </Suspense>

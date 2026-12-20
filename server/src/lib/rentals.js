@@ -170,7 +170,8 @@ export function serializeBooking(k, viewer) {
     depositDeduction: k.deposit_deduction, deductionReason: k.deduction_reason, paymentDueAt: k.payment_due_at,
     acceptedAt: k.accepted_at, confirmedAt: k.confirmed_at, startedAt: k.started_at, completedAt: k.completed_at, cancelledAt: k.cancelled_at,
     createdAt: k.created_at, paidAmount: k.paid_amount ?? 0, refundedAmount: k.refunded_amount ?? 0, openDisputes: k.open_disputes ?? 0,
-    role: isAdmin ? 'admin' : isOwner ? 'owner' : 'customer',
+    // An admin who owns the bike (platform fleet) acts as its host.
+    role: isOwner ? 'owner' : isAdmin ? 'admin' : 'customer',
     bike: {
       id: k.bike_id, brand: k.brand, model: k.model, year: k.year, city: k.city, area: k.area, category: k.category, engineCc: k.engine_cc,
       cover: k.cover, kmLimitDay: k.km_limit_day, extraKmCharge: k.extra_km_charge, priceHour: k.price_hour,
