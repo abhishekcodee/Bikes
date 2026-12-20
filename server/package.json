@@ -10,7 +10,8 @@
     "seed": "node scripts/seed-catalog.js",
     "create-admin": "node scripts/create-admin.js",
     "test": "node --test tests/",
-    "fetch-photos": "NODE_USE_ENV_PROXY=1 node scripts/fetch-photos.js"
+    "fetch-photos": "NODE_USE_ENV_PROXY=1 node scripts/fetch-photos.js",
+    "photos:bundle": "NODE_USE_ENV_PROXY=1 node scripts/fetch-photos.js --bundle"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -108,7 +108,10 @@ Admin: `/admin` (analytics) · `/admin/applications[/:id]` · `/admin/users` · 
   cd server
   npm run fetch-photos -- --list x "KTM 390 Duke"                     # candidates (CC0 / PD / CC BY / CC BY-SA only)
   npm run fetch-photos -- --set ktm-390-duke "File:Some photo.jpg"   # download, resize to 2000 px, attach with credit
+  npm run photos:bundle                                              # fetch the curated set in scripts/catalogue-photos.json
+                                                                     # into client/public/images/bikes (commit them; seed picks them up)
   ```
+  Set `WIKIMEDIA_CONTACT` (a URL or email) as Wikimedia's API etiquette asks; anonymous bulk clients get rate-limited.
   Credits ("photographer / Wikimedia Commons, licence") are displayed on every image, as the licences require.
   Photos without an image show a typographic placeholder that says "Photo coming soon", never a fake picture.
 * **3D models** – upload a licensed binary glTF (`.glb`, ≤ 40 MB) in **Admin → Motorcycles → 3D model → Upload .GLB**. The
