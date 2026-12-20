@@ -1,0 +1,80 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './lib/auth'
+import { ToastProvider } from './lib/toast'
+import { SiteLayout, ScrollManager } from './components/layout/SiteLayout'
+import { RequireAuth, GuestOnly } from './components/layout/Guards'
+import { Loader } from './components/ui/Feedback'
+
+const Home = lazy(() => import('./pages/Home'))
+const Motorcycles = lazy(() => import('./pages/Motorcycles'))
+const MotorcycleDetail = lazy(() => import('./pages/MotorcycleDetail'))
+const Track = lazy(() => import('./pages/Track'))
+const NotFound = lazy(() => import('./pages/NotFound'))
+const Register = lazy(() => import('./pages/auth/Register'))
+const Login = lazy(() => import('./pages/auth/Login'))
+const VerifyEmail = lazy(() => import('./pages/auth/VerifyEmail'))
+const ForgotPassword = lazy(() => import('./pages/auth/ForgotPassword'))
+const ResetPassword = lazy(() => import('./pages/auth/ResetPassword'))
+const DashboardLayout = lazy(() => import('./pages/dashboard/Layout'))
+const Overview = lazy(() => import('./pages/dashboard/Overview'))
+const Applications = lazy(() => import('./pages/dashboard/Applications'))
+const ApplicationDetail = lazy(() => import('./pages/dashboard/ApplicationDetail'))
+const NewApplication = lazy(() => import('./pages/dashboard/NewApplication'))
+const Notifications = lazy(() => import('./pages/dashboard/Notifications'))
+const Documents = lazy(() => import('./pages/dashboard/Documents'))
+const Profile = lazy(() => import('./pages/dashboard/Profile'))
+const AdminLayout = lazy(() => import('./pages/admin/Layout'))
+const AdminOverview = lazy(() => import('./pages/admin/Overview'))
+const AdminApplications = lazy(() => import('./pages/admin/Applications'))
+const AdminApplicationDetail = lazy(() => import('./pages/admin/ApplicationDetail'))
+const AdminUsers = lazy(() => import('./pages/admin/Users'))
+const AdminMotorcycles = lazy(() => import('./pages/admin/Motorcycles'))
+const AdminContent = lazy(() => import('./pages/admin/Content'))
+const AdminReports = lazy(() => import('./pages/admin/Reports'))
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ToastProvider>
+          <ScrollManager />
+          <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><Loader /></div>}>
+            <Routes>
+              <Route element={<SiteLayout />}>
+                <Route index element={<Home />} />
+                <Route path="motorcycles" element={<Motorcycles />} />
+                <Route path="motorcycles/:slug" element={<MotorcycleDetail />} />
+                <Route path="track" element={<Track />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+              <Route path="register" element={<GuestOnly><Register /></GuestOnly>} />
+              <Route path="login" element={<GuestOnly><Login /></GuestOnly>} />
+              <Route path="verify-email" element={<VerifyEmail />} />
+              <Route path="forgot-password" element={<ForgotPassword />} />
+              <Route path="reset-password" element={<ResetPassword />} />
+              <Route path="dashboard" element={<RequireAuth role="user"><DashboardLayout /></RequireAuth>}>
+                <Route index element={<Overview />} />
+                <Route path="new" element={<NewApplication />} />
+                <Route path="applications" element={<Applications />} />
+                <Route path="applications/:id" element={<ApplicationDetail />} />
+                <Route path="documents" element={<Documents />} />
+                <Route path="notifications" element={<Notifications />} />
+                <Route path="profile" element={<Profile />} />
+              </Route>
+              <Route path="admin" element={<RequireAuth role="admin"><AdminLayout /></RequireAuth>}>
+                <Route index element={<AdminOverview />} />
+                <Route path="applications" element={<AdminApplications />} />
+                <Route path="applications/:id" element={<AdminApplicationDetail />} />
+                <Route path="users" element={<AdminUsers />} />
+                <Route path="motorcycles" element={<AdminMotorcycles />} />
+                <Route path="content" element={<AdminContent />} />
+                <Route path="reports" element={<AdminReports />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </ToastProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
