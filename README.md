@@ -235,7 +235,8 @@ npm run dev                 # http://localhost:5173
 ```
 
 Without SMTP configured in development, OTP codes and status emails are **printed in the API console**
-(`[dev-mail] …`). In production the server refuses to pretend: email endpoints return 503 until SMTP is set.
+(`[dev-mail] …`). In production without SMTP, sign-up skips the email code so the site stays usable (accounts are
+signed in straight away) and password reset returns 503; setting `SMTP_HOST` switches sign-up codes back on by itself.
 
 ## 9. Deployment
 

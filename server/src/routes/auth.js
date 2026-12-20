@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
-import { features } from '../config.js';
+import { emailCodes, features } from '../config.js';
 import { parse, z, text, email, mobile, pinCode, password, otp } from '../lib/validate.js';
 import { HttpError, conflict, badRequest } from '../lib/errors.js';
 import { sendMail, otpEmail } from '../lib/mailer.js';
@@ -42,10 +42,15 @@ router.post('/register', authLimiter, async (req, res) => {
   if (existing.rowCount) throw conflict('An account with this email already exists. Sign in instead.', 'EMAIL_TAKEN');
   const hash = await bcrypt.hash(d.password, BCRYPT_COST);
   const { rows } = await query(
-    `INSERT INTO users (full_name, email, mobile, password_hash, date_of_birth, address, city, state, pin_code)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id, email`,
-    [d.fullName, d.email, d.mobile, hash, d.dateOfBirth, d.address, d.city, d.state, d.pinCode],
+    `INSERT INTO users (full_name, email, mobile, password_hash, date_of_birth, address, city, state, pin_code, email_verified)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING ${USER_COLUMNS}, token_version`,
+    [d.fullName, d.email, d.mobile, hash, d.dateOfBirth, d.address, d.city, d.state, d.pinCode, !emailCodes],
   );
+  if (!emailCodes) {
+    // No email service yet: the account is usable straight away and the user is signed in.
+    signSession(res, rows[0]);
+    return res.status(201).json({ message: 'Account created. Welcome aboard.', email: d.email, user: publicUser(rows[0]) });
+  }
   const code = await issueOtp(rows[0].id, 'email', 'verify');
   await sendMail({ to: d.email, ...otpEmail(code, 'verify') });
   res.status(201).json({ message: 'Account created. We sent a 6-digit code to your email.', email: d.email });

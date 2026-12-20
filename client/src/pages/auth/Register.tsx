@@ -5,6 +5,8 @@ import { Input, FormError } from '../../components/ui/Field'
 import { Button } from '../../components/ui/Button'
 import { Stepper } from '../../components/ui/Stepper'
 import { api, ApiError } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import type { User } from '../../lib/types'
 
 const empty = { fullName: '', email: '', mobile: '', password: '', confirmPassword: '', dateOfBirth: '', address: '', city: '', state: '', pinCode: '' }
 type F = typeof empty
@@ -52,6 +54,7 @@ export default function Register() {
   const [formError, setFormError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const nav = useNavigate()
+  const { setUser } = useAuth()
 
   const bind = (k: keyof F) => ({ value: f[k], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value }), error: errors[k], name: k })
 
@@ -67,7 +70,9 @@ export default function Register() {
   const submit = async () => {
     setLoading(true); setFormError(null)
     try {
-      const r = await api<{ email: string }>('/auth/register', { body: f })
+      const r = await api<{ email: string; user?: User }>('/auth/register', { body: f })
+      // Server without email codes: already signed in; GuestOnly sends them on (honouring ?next=).
+      if (r.user) { setUser(r.user); return }
       nav(`/verify-email?email=${encodeURIComponent(r.email)}`)
     } catch (err) {
       const e = err as ApiError

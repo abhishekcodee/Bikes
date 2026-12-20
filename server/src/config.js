@@ -65,3 +65,7 @@ export const features = {
   sms: Boolean(config.twilio.sid && config.twilio.token && config.twilio.from),
   payments: Boolean(config.razorpay.keyId && config.razorpay.keySecret && config.razorpay.webhookSecret),
 };
+
+// Sign-up codes need email. A production server without SMTP opens sign-up without the code (so the site is usable),
+// and codes switch back on by themselves once SMTP_HOST is set. Locally, codes are printed to the console instead.
+export const emailCodes = !config.isProd || features.email;
