@@ -128,7 +128,7 @@ export default function HeroScene({ progress, accent = '#ff5a1f' }: { progress?:
             <group position={[1.05, -0.85, -0.6]} rotation={[-0.1, -0.45, 0.14]}><Doc title="Insurance" accent="#3ccf8e" /></group>
           </Float>
           <Float speed={2} rotationIntensity={1} floatIntensity={1.2}>
-            <mesh position={[1.45, 0.85, -1.4]} rotation={[0.6, 0.3, 0]}>
+            <mesh position={[0.55, 0.95, -1.6]} rotation={[0.6, 0.3, 0]}>
               <torusGeometry args={[0.26, 0.05, 24, 64]} />
               <meshStandardMaterial color="#cfcfcf" metalness={1} roughness={0.15} />
             </mesh>
