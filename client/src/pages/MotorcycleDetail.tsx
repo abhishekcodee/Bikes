@@ -15,6 +15,7 @@ const Viewer = lazy(() => import('../components/three/Viewer'))
 export default function MotorcycleDetail() {
   const { slug } = useParams()
   const { data, loading, error, reload } = useApi<{ motorcycle: Motorcycle }>(`/motorcycles/${slug}`)
+  const rentals = useApi<{ total: number; bikes: { priceDay: number }[] }>(`/rentals/bikes?model=${slug}&sort=price_asc&limit=1`)
   const { user } = useAuth()
   const [mode, setMode] = useState<'photo' | '3d'>('photo')
   const [modelFailed, setModelFailed] = useState(false)
@@ -87,6 +88,9 @@ export default function MotorcycleDetail() {
           <p className="mt-3 text-xs text-dim">Manufacturer-published figures.</p>
           <div className="mt-10 flex flex-col gap-3">
             <Magnetic className="w-full"><ButtonLink to={user ? registerTo : '/register'} size="lg" arrow className="w-full">Register this motorcycle</ButtonLink></Magnetic>
+            {rentals.data && rentals.data.total > 0
+              ? <ButtonLink to={`/rent?model=${slug}`} variant="light" arrow>Rent one · {rentals.data.total} available from ₹{rentals.data.bikes[0].priceDay.toLocaleString('en-IN')}/day</ButtonLink>
+              : null}
             <ButtonLink to="/track" variant="outline">Track an application</ButtonLink>
           </div>
         </aside>

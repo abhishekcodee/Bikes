@@ -6,9 +6,11 @@ import { useAuth } from '../../lib/auth'
 import { ButtonLink } from '../ui/Button'
 
 const NAV = [
-  { to: '/motorcycles', label: 'Motorcycles' },
-  { to: '/#process', label: 'How it works' },
-  { to: '/track', label: 'Track application' },
+  { to: '/rent', label: 'Rent a bike' },
+  { to: '/host', label: 'List your bike' },
+  { to: '/motorcycles', label: 'Explore' },
+  { to: '/#process', label: 'Registration' },
+  { to: '/track', label: 'Track' },
 ]
 
 export function Header() {
@@ -17,7 +19,7 @@ export function Header() {
   const { user, logout } = useAuth()
   const loc = useLocation()
   const nav = useNavigate()
-  const overHero = loc.pathname === '/' && !scrolled
+  const overHero = ['/', '/rent', '/host'].includes(loc.pathname) && !scrolled
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24)
@@ -33,7 +35,7 @@ export function Header() {
     <header className={`fixed top-0 inset-x-0 z-50 transition-[background,border-color] duration-500 border-b ${overHero && !open ? 'bg-transparent border-transparent' : 'bg-ink-950/85 backdrop-blur-md border-line'}`}>
       <div className="container-x h-16 sm:h-[72px] flex items-center justify-between gap-6">
         <Logo />
-        <nav className="hidden lg:flex items-center gap-9" aria-label="Main">
+        <nav className="hidden lg:flex items-center gap-6 xl:gap-8" aria-label="Main">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} className={({ isActive }) => `relative font-display uppercase tracking-[0.14em] text-[14px] transition-colors ${isActive && !n.to.includes('#') ? 'text-fg' : 'text-mute hover:text-fg'}`}>
               {n.label}

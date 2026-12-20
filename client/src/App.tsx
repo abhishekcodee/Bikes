@@ -35,6 +35,22 @@ const AdminUsers = lazy(() => import('./pages/admin/Users'))
 const AdminMotorcycles = lazy(() => import('./pages/admin/Motorcycles'))
 const AdminContent = lazy(() => import('./pages/admin/Content'))
 const AdminReports = lazy(() => import('./pages/admin/Reports'))
+const Rent = lazy(() => import('./pages/rent/Rent'))
+const RentDetail = lazy(() => import('./pages/rent/RentDetail'))
+const HostLanding = lazy(() => import('./pages/rent/Host'))
+const MyRentals = lazy(() => import('./pages/rentals/MyRentals'))
+const RentalPayments = lazy(() => import('./pages/rentals/Payments'))
+const BookingDetail = lazy(() => import('./pages/rentals/BookingDetail'))
+const HostOverview = lazy(() => import('./pages/host/HostOverview'))
+const HostBikes = lazy(() => import('./pages/host/HostBikes'))
+const BikeEditor = lazy(() => import('./pages/host/BikeEditor'))
+const HostBookings = lazy(() => import('./pages/host/HostBookings'))
+const rentalsAdmin = () => import('./pages/admin/rentals/RentalsAdmin')
+const AdminRentalsOverview = lazy(() => rentalsAdmin().then((m) => ({ default: m.RentalsOverview })))
+const AdminRentalListings = lazy(() => rentalsAdmin().then((m) => ({ default: m.RentalListings })))
+const AdminRentalBookings = lazy(() => rentalsAdmin().then((m) => ({ default: m.RentalBookings })))
+const AdminRentalDisputes = lazy(() => rentalsAdmin().then((m) => ({ default: m.RentalDisputes })))
+const AdminRentalHosts = lazy(() => rentalsAdmin().then((m) => ({ default: m.RentalHosts })))
 
 export default function App() {
   return (
@@ -52,6 +68,9 @@ export default function App() {
                 <Route path="motorcycles" element={<Motorcycles />} />
                 <Route path="motorcycles/:slug" element={<MotorcycleDetail />} />
                 <Route path="track" element={<Track />} />
+                <Route path="rent" element={<Rent />} />
+                <Route path="rent/:id" element={<RentDetail />} />
+                <Route path="host" element={<HostLanding />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
               <Route path="register" element={<GuestOnly><Register /></GuestOnly>} />
@@ -67,6 +86,15 @@ export default function App() {
                 <Route path="documents" element={<Documents />} />
                 <Route path="notifications" element={<Notifications />} />
                 <Route path="profile" element={<Profile />} />
+                <Route path="rentals" element={<MyRentals />} />
+                <Route path="rentals/:id" element={<BookingDetail />} />
+                <Route path="payments" element={<RentalPayments />} />
+                <Route path="host" element={<HostOverview />} />
+                <Route path="host/bikes" element={<HostBikes />} />
+                <Route path="host/bikes/new" element={<BikeEditor />} />
+                <Route path="host/bikes/:id" element={<BikeEditor />} />
+                <Route path="host/bookings" element={<HostBookings />} />
+                <Route path="host/bookings/:id" element={<BookingDetail />} />
               </Route>
               <Route path="admin" element={<RequireAuth role="admin"><AdminLayout /></RequireAuth>}>
                 <Route index element={<AdminOverview />} />
@@ -76,6 +104,12 @@ export default function App() {
                 <Route path="motorcycles" element={<AdminMotorcycles />} />
                 <Route path="content" element={<AdminContent />} />
                 <Route path="reports" element={<AdminReports />} />
+                <Route path="rentals" element={<AdminRentalsOverview />} />
+                <Route path="rentals/listings" element={<AdminRentalListings />} />
+                <Route path="rentals/bookings" element={<AdminRentalBookings />} />
+                <Route path="rentals/bookings/:id" element={<BookingDetail admin />} />
+                <Route path="rentals/disputes" element={<AdminRentalDisputes />} />
+                <Route path="rentals/hosts" element={<AdminRentalHosts />} />
               </Route>
             </Routes>
           </Suspense>

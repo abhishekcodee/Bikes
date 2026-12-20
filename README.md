@@ -1,8 +1,14 @@
-# VANTA Registry — 3D Motorcycle Registration Portal
+# VANTA — Motorcycle Registration, Rental & Marketplace Platform
 
-A full-stack motorcycle registration platform: a cinematic 3D showroom, rider accounts with email OTP,
-multi-step registration with secure document upload, a rider dashboard, a registry (admin) console with
-document verification, approvals, analytics and Excel/PDF exports, and public application tracking.
+A full-stack motorcycle platform with three parts:
+
+1. **Registration** – multi-step applications with secure document upload, a registry (admin) console with
+   document verification, approvals, analytics and Excel/PDF exports, and public application tracking.
+2. **Rentals** – owners list bikes (photos, prices, deposit, availability, pickup point), riders search by
+   city/dates, get a live quote and request a booking; hosts accept, hand over and settle the deposit;
+   online payments via Razorpay once configured; invoices, refunds, disputes and admin oversight.
+3. **Marketplace** – the cinematic catalogue of real motorcycles (`/motorcycles`), linked to rental listings
+   of the same model.
 
 ```
 client/   React 19 + TypeScript + Vite + Tailwind CSS v4 + React Three Fiber + Framer Motion  → Vercel
@@ -13,7 +19,8 @@ Nothing in the UI is mocked: every list, count and chart comes from the database
 the API. The only seeded content is the showroom catalogue — real motorcycles (Royal Enfield Himalayan 450,
 KTM 390 Duke, Royal Enfield Classic 350, Yamaha R15 V4) with manufacturer-published specifications — which
 is ordinary website content editable or deletable from **Admin → Motorcycles**. Photos are real, freely
-licensed photographs with on-image credits. No users, applications or statistics are seeded.
+licensed photographs with on-image credits. No users, applications, rental listings, bookings, payments or
+statistics are seeded: the rental pages show honest empty states until real hosts list real bikes.
 
 ---
 
@@ -25,21 +32,27 @@ Browser ──► Vercel (static SPA) ──/api/* rewrite──► Render (Expr
                                                          └──► private upload disk (/var/data/uploads)
                                                          └──► SMTP (email OTP, status emails)
                                                          └──► Twilio (optional SMS OTP)
+                                                         └──► Razorpay (optional rental payments, webhooks)
 ```
 
 * The SPA calls a relative `/api`. Vercel rewrites it to the API, so the session cookie is first-party
   (`SameSite=Lax`, `HttpOnly`, `Secure`). Locally, Vite proxies `/api` to `localhost:4000`.
 * **server/src**
   * `app.js` – middleware chain: helmet → CORS → JSON (100 kB) → cookies → rate limit → origin guard (CSRF) → session loader → routes → error handler
-  * `routes/` – `auth`, `me`, `applications`, `documents`, `public` (catalogue, content, tracking, config), `admin`
-  * `lib/` – validation (zod), errors, storage (multer + magic-byte checks), mailer, SMS, PDF generation
+  * `routes/` – `auth`, `me`, `applications`, `documents`, `public` (catalogue, content, tracking, config), `admin`,
+    `rentals` (public search/quote), `host` (listings, photos, blocked dates, earnings), `bookings` (lifecycle, payments,
+    invoices, disputes), `admin-rentals`, `payments-webhook` (Razorpay, raw body)
+  * `lib/` – validation (zod), errors, storage (multer + magic-byte checks), mailer, SMS, PDF generation,
+    `rentals.js` (pricing, availability, serializers, expiry sweeper, refunds), `razorpay.js` (gateway client + signatures)
   * `services/` – OTP issuing/consumption, notifications
   * `migrations/` – plain SQL, applied in order by `scripts/migrate.js` (tracked in `schema_migrations`)
 * **client/src**
-  * `components/three/` – `ProceduralBike` (placeholder model), `BikeModel` (GLB loader + fallback), `Studio` (lighting), `HeroCanvas`, `Viewer`, `Preview`
+  * `components/three/` – `HeroScene` (3D registration plate + documents), `BikeModel` (licensed GLB loader), `Studio` (lighting), `Viewer`
   * `components/ui/` – design-system primitives (Button, Field, Status, Timeline, Stepper, Modal, Feedback/skeleton/empty states, Reveal)
   * `components/layout/` – site header/footer, dashboard/admin shell, route guards
-  * `pages/` – public, `auth/`, `dashboard/`, `admin/`
+  * `components/rentals/` – tilt/photo-scrub listing card, availability calendar, status badges, booking rows
+  * `pages/` – public, `rent/` (browse, bike page, host landing), `rentals/` (rider bookings, payments, shared booking page),
+    `host/` (overview, listings, editor, requests), `auth/`, `dashboard/`, `admin/` (+ `admin/rentals/`)
 
 ## 2. Roles & permissions
 
@@ -54,6 +67,10 @@ Browser ──► Vercel (static SPA) ──/api/* rewrite──► Render (Expr
 | Manage users (activate/deactivate, grant/revoke admin) | | | ✓ (not self) |
 | Manage motorcycles catalogue & website content | | | ✓ |
 | Analytics, Excel/PDF exports | | | ✓ |
+| Browse rental listings, live quotes, availability | ✓ | ✓ | ✓ |
+| Request / cancel bookings, pay, invoices, disputes | | own | |
+| List bikes (host profile), accept/decline, handover, return, deposit settlement | | own bikes | |
+| Approve/reject listings, monitor bookings, cancel, refund, resolve disputes, rental analytics | | | ✓ |
 
 Admins are created only from the command line (`npm run create-admin`) or promoted by another admin.
 Role checks happen server-side on every request; the session is re-validated against the database
@@ -89,6 +106,9 @@ Public: `/` (hero, featured, why, how-it-works, track CTA) · `/motorcycles` · 
 Auth: `/register` (3-step) · `/verify-email` · `/login` · `/forgot-password` · `/reset-password`
 Rider: `/dashboard` · `/dashboard/new` (4-step wizard) · `/dashboard/applications[/:id]` · `/dashboard/documents` · `/dashboard/notifications` · `/dashboard/profile`
 Admin: `/admin` (analytics) · `/admin/applications[/:id]` · `/admin/users` · `/admin/motorcycles` · `/admin/content` · `/admin/reports`
+Rentals (public): `/rent` (search + filters) · `/rent/:id` (gallery, specs, host, calendar, booking panel) · `/host` (list your bike)
+Rentals (rider): `/dashboard/rentals[/:id]` · `/dashboard/payments` — Hosting: `/dashboard/host` · `/dashboard/host/bikes[/new|/:id]` · `/dashboard/host/bookings[/:id]`
+Rentals (admin): `/admin/rentals` · `/admin/rentals/listings` · `/admin/rentals/bookings[/:id]` · `/admin/rentals/disputes` · `/admin/rentals/hosts`
 
 ## 5. Design system
 
@@ -133,7 +153,60 @@ Admin: `/admin` (analytics) · `/admin/applications[/:id]` · `/admin/users` · 
   mouse/trackpad only. Touch devices keep native scrolling, and `prefers-reduced-motion` turns smooth scrolling and the custom cursor off.
   GSAP was not added: Framer Motion already covers the same scroll effects, so a second animation library would only add weight.
 
-## 7. Local setup
+## 7. Bike rentals
+
+### Data model (`server/migrations/003_rentals.sql`)
+
+| Table | Purpose |
+|---|---|
+| `host_profiles` | A user becomes a host by creating one: public name, individual/business, about |
+| `rental_bikes` | Listing: specs, category (sports/cruiser/adventure/scooter/commuter), registration number (private), city/area (public) + pickup address (private), hourly/daily/weekly price, deposit, km limit, minimum hours, availability window, review status, pause flag. Optional links to a catalogue model and to an approved VANTA registration ("Registry verified") |
+| `rental_bike_images` | Up to 10 photos per listing, ordered (first = cover); magic-byte checked |
+| `rental_blackouts` | Periods the host blocked (service, personal use) |
+| `rental_bookings` | Unique `booking_no` (`VRB-2026-XXXXXX`), window, status, payment mode, a price snapshot (lines, rental, fee, deposit, total, commission), licence number, notes, deposit deduction + reason, lifecycle timestamps |
+| `rental_booking_events` | Append-only timeline |
+| `rental_payments` | One row per gateway order or per offline collection recorded by the host |
+| `rental_refunds` | Refunds per payment: cancellation, deposit, dispute, admin; gateway status (`pending`/`processed`/`failed`) or `recorded` for offline |
+| `rental_disputes` | Raised by rider or host; reviewed and resolved by admin |
+
+### Booking lifecycle
+
+```
+requested ──host accepts──► accepted (pay online within RENTAL_PAYMENT_WINDOW_HOURS) ──paid──► confirmed ──handover──► active ──return──► completed
+    │                       └──────────── gateway not configured: accept goes straight to confirmed (pay at pickup)
+    ├─► rejected (host, reason required) · cancelled (rider/host/admin) · expired (no answer before pickup / unpaid in time)
+```
+
+* **No double booking.** A PostgreSQL exclusion constraint (`btree_gist`, `tstzrange && `) rejects two `accepted/confirmed/active`
+  bookings of the same bike that overlap, whatever the application does. On top, accepts and new requests lock the bike row,
+  availability is re-checked server-side (listing state, window, holding bookings, blackouts), and overlapping requests from
+  other riders are declined automatically when one is accepted. Requests themselves do not hold the bike.
+* **Pricing** is computed on the server: cheapest mix of week/day/hour rates (leftover hours ≤ one day, leftover days ≤ one week),
+  minimum hours applied, optional service fee (`RENTAL_SERVICE_FEE_PCT`) on top, platform commission (`RENTAL_COMMISSION_PCT`) taken
+  from the host's share. The quote is snapshotted on the booking.
+* **Privacy.** The public sees city/area and the host's public profile. The rider gets the host's phone, pickup address and
+  registration number only once the booking is confirmed; the host gets the rider's phone and licence number once they accept.
+* **Cancellation.** Riders get a full refund up to `RENTAL_FREE_CANCEL_HOURS` before pickup, then the deposit only. Host or admin
+  cancellations refund in full. Deposit deductions at return need a written reason and can be disputed.
+* **Expiry.** A sweeper runs every 2 minutes (and before accepts/requests) to expire unanswered requests and unpaid acceptances.
+
+### Payments (Razorpay)
+
+Online payment is **off until configured** – the UI says so and bookings are paid to the host at pickup, recorded by the host
+at handover. Nothing ever shows a payment that did not happen.
+
+1. Create a Razorpay account, then set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` on the API.
+2. In the Razorpay dashboard → Webhooks, add `https://<your-api>/api/payments/razorpay/webhook` with the events
+   `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` and the same secret.
+3. Checkout flow: `POST /api/bookings/:id/pay` creates an order for the amount due → Razorpay Checkout in the browser →
+   `POST /api/bookings/:id/pay/verify` checks the HMAC signature **and** fetches the payment from Razorpay (order, amount,
+   captured; authorized payments are captured) → booking confirmed. The webhook confirms the same payment idempotently if the
+   rider closes the tab; a payment arriving after the booking closed is refunded automatically.
+4. Refunds (cancellation, deposit, admin) go through the gateway; failures are stored as `failed` and can be retried from the admin booking page.
+
+Payouts to hosts are not automated (Razorpay Route needs a separate KYC'd setup); host earnings are reported, settlement is manual.
+
+## 8. Local setup
 
 Requirements: Node 20+ (22 recommended), PostgreSQL 14+.
 
@@ -160,7 +233,7 @@ npm run dev                 # http://localhost:5173
 Without SMTP configured in development, OTP codes and status emails are **printed in the API console**
 (`[dev-mail] …`). In production the server refuses to pretend: email endpoints return 503 until SMTP is set.
 
-## 8. Deployment
+## 9. Deployment
 
 1. **Database** – create a hosted PostgreSQL (Render Postgres, Neon, Supabase…). Copy its connection string.
    *The brief mentions “MySQL-compatible”; this build targets PostgreSQL (also allowed by the brief), which hosted providers offer on free tiers.*
@@ -171,7 +244,7 @@ Without SMTP configured in development, OTP codes and status emails are **printe
 3. **Web on Vercel** – import the repo with root directory `client`. Edit `client/vercel.json` and replace
    `YOUR-RENDER-SERVICE.onrender.com` with your API host. Leave `VITE_API_URL` empty.
 
-## 9. Security controls
+## 10. Security controls
 
 * bcrypt (cost 12) password hashing; constant-time login for unknown emails; password policy (10+ chars, mixed case, digit)
 * JWT in `HttpOnly` cookie, server-side revocation via `token_version`, 12 h expiry
@@ -182,8 +255,13 @@ Without SMTP configured in development, OTP codes and status emails are **printe
 * OTPs hashed, single-use, expiring, attempt-limited, with resend cooldown; forgot-password responses do not reveal whether an account exists
 * Public tracking exposes no personal data; API responses never include hashes or tokens; generic 500 messages
 * helmet security headers, JSON body limit, `x-powered-by` disabled
+* **Rentals** – ownership checked on every host/booking action (other users get 404); listing photos validated by file
+  signature; database-level exclusion constraint against double booking; per-bike row locks for accepts; per-booking
+  advisory locks so refunds can never exceed what was paid; Razorpay checkout and webhook signatures verified with
+  constant-time comparison and every payment re-fetched from the gateway; contact details, pickup address, registration and
+  licence numbers revealed only to the counter-party once a booking is firm; suspended hosts' listings disappear from search.
 
-## 10. API reference (summary)
+## 11. API reference (summary)
 
 ```
 GET  /api/health                     GET  /api/config        GET /api/content
@@ -200,10 +278,29 @@ GET  /api/admin/stats   GET /api/admin/applications   PATCH /api/admin/applicati
 GET  /api/admin/users   PATCH /api/admin/users/:id
 GET|POST /api/admin/motorcycles   PUT|DELETE /api/admin/motorcycles/:id   PUT /api/admin/content
 GET  /api/admin/reports/applications.xlsx | applications.pdf | users.xlsx   (filters: status, from, to, q)
+
+# Rentals
+GET  /api/rentals/meta                                   (cities, brands, price range, policies, paymentsEnabled)
+GET  /api/rentals/bikes?city&q&brand&category&model&minDay&maxDay&start&end&sort&page
+GET  /api/rentals/bikes/:id   GET /api/rentals/bikes/:id/availability?days   GET /api/rentals/bikes/:id/quote?start&end
+GET|PUT /api/host/profile   GET /api/host/summary   GET /api/host/approved-registrations
+GET|POST /api/host/bikes   GET|PUT|DELETE /api/host/bikes/:id   PATCH /api/host/bikes/:id/pause
+POST /api/host/bikes/:id/images (multipart files[≤8])   PUT /api/host/bikes/:id/images/order   DELETE /api/host/bikes/:id/images/:imageId
+GET|POST /api/host/bikes/:id/blackouts   DELETE /api/host/bikes/:id/blackouts/:bid   GET /api/host/bookings?group=requests|upcoming|active|history
+POST /api/bookings   GET /api/bookings?group=upcoming|active|history   GET /api/bookings/payments   GET /api/bookings/:id
+POST /api/bookings/:id/accept | reject | cancel | start | complete | disputes | pay | pay/verify     GET /api/bookings/:id/invoice (PDF)
+POST /api/payments/razorpay/webhook                      (raw body, X-Razorpay-Signature)
+GET  /api/admin/rentals/stats | bikes | bookings | disputes | hosts | reports/bookings.xlsx
+PATCH /api/admin/rentals/bikes/:id/review   PATCH /api/admin/rentals/disputes/:id
+POST /api/admin/rentals/bookings/:id/cancel | refund     POST /api/admin/rentals/refunds/:id/retry
 ```
 
-## 11. Known limitations / next steps
+## 12. Known limitations / next steps
 
 * Uploaded files are stored on the API's disk. For multi-instance scaling, swap `lib/storage.js` for S3/R2/Blob (the interface is three functions).
 * Email delivery requires your SMTP provider; SMS requires a Twilio account (other providers: replace `lib/sms.js`).
-* No automated test suite yet; the flows were verified end-to-end against a local PostgreSQL with a headless browser.
+* No automated test suite in the repo yet; registration and rental flows (including concurrent accepts, the exclusion
+  constraint, signed/forged webhooks and idempotency) were verified end-to-end against a local PostgreSQL with scripted API
+  calls and a headless browser. Live Razorpay calls need real keys and were not exercised.
+* Rentals: host payouts are manual; no map/geo search (city/area text match); no rider reviews yet; driving-licence images
+  are not collected (the number is, and hosts check the original at handover).

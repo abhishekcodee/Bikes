@@ -15,7 +15,13 @@ export function RequireAuth({ children, role }: { children: ReactNode; role?: 'a
 
 export function GuestOnly({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
+  const loc = useLocation()
   if (loading) return null
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />
+  if (user) {
+    // Honour a same-site ?next= (e.g. "sign in to book" from a bike page); admins and riders keep to their own areas.
+    const next = new URLSearchParams(loc.search).get('next')
+    const safe = next && next.startsWith('/') && !next.startsWith('//') && (user.role === 'admin') === next.startsWith('/admin') ? next : null
+    return <Navigate to={safe ?? (user.role === 'admin' ? '/admin' : '/dashboard')} replace />
+  }
   return <>{children}</>
 }

@@ -41,9 +41,25 @@ export const config = {
     from: env.TWILIO_FROM_NUMBER,
   },
   appNumberPrefix: env.APP_NUMBER_PREFIX || 'VMR',
+  // Payments: Razorpay is enabled only when all three keys are set. Without them, rentals are paid to the host at pickup.
+  razorpay: {
+    keyId: env.RAZORPAY_KEY_ID,
+    keySecret: env.RAZORPAY_KEY_SECRET,
+    webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+  },
+  rentals: {
+    bookingPrefix: env.RENTAL_NUMBER_PREFIX || 'VRB',
+    serviceFeePct: Number(env.RENTAL_SERVICE_FEE_PCT || 0),     // charged to the rider on top of the rental
+    commissionPct: Number(env.RENTAL_COMMISSION_PCT || 0),      // platform share of the rental, deducted from host earnings
+    freeCancelHours: Number(env.RENTAL_FREE_CANCEL_HOURS || 24),
+    paymentWindowHours: Number(env.RENTAL_PAYMENT_WINDOW_HOURS || 12),
+    leadMinutes: Number(env.RENTAL_LEAD_MINUTES || 60),
+    maxDays: Number(env.RENTAL_MAX_DAYS || 30),
+  },
 };
 
 export const features = {
   email: Boolean(config.smtp.host),
   sms: Boolean(config.twilio.sid && config.twilio.token && config.twilio.from),
+  payments: Boolean(config.razorpay.keyId && config.razorpay.keySecret && config.razorpay.webhookSecret),
 };

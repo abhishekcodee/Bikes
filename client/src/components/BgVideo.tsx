@@ -35,7 +35,7 @@ export function BgVideo({ src, srcSmall, poster, className = '' }: Props) {
   }, [source])
 
   return (
-    <div className={`relative overflow-hidden ${className}`}>
+    <div className={`${/\b(absolute|fixed|sticky)\b/.test(className) ? '' : 'relative '}overflow-hidden ${className}`}>
       <img src={poster} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
       {!still && source && (
         <video ref={ref} src={source} poster={poster} muted loop playsInline autoPlay preload="auto" aria-hidden

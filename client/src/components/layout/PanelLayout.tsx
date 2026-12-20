@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Logo } from './Logo'
 import { useAuth } from '../../lib/auth'
 
-export interface PanelLink { to: string; label: string; end?: boolean; badge?: number }
+export interface PanelLink { to: string; label: string; end?: boolean; badge?: number; heading?: string }
 
 /** Shared shell for the user dashboard and admin console: fixed sidebar on desktop, drawer on mobile. */
 export function PanelLayout({ links, title, extra }: { links: PanelLink[]; title: string; extra?: ReactNode }) {
@@ -16,9 +16,10 @@ export function PanelLayout({ links, title, extra }: { links: PanelLink[]; title
     <div className="flex h-full flex-col">
       <div className="h-[72px] flex items-center px-6 border-b border-line"><Logo /></div>
       <div className="px-6 pt-6 pb-3"><p className="eyebrow">{title}</p></div>
-      <nav className="flex-1 px-3 space-y-px" aria-label={title}>
-        {links.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} onClick={() => setOpen(false)}
+      <nav className="flex-1 px-3 space-y-px overflow-y-auto pb-4" aria-label={title}>
+        {links.map((l) => (<div key={l.to}>
+          {l.heading && <p className="px-3 pt-6 pb-2 font-mono text-[10px] tracking-[0.2em] uppercase text-dim">{l.heading}</p>}
+          <NavLink to={l.to} end={l.end} onClick={() => setOpen(false)}
             className={({ isActive }) => `relative flex items-center justify-between h-11 px-3 font-display uppercase tracking-[0.12em] text-[15px] transition-colors ${isActive ? 'text-fg bg-ink-800' : 'text-mute hover:text-fg hover:bg-ink-850'}`}>
             {({ isActive }) => (
               <>
@@ -28,7 +29,7 @@ export function PanelLayout({ links, title, extra }: { links: PanelLink[]; title
               </>
             )}
           </NavLink>
-        ))}
+        </div>))}
       </nav>
       {extra}
       <div className="border-t border-line p-4">

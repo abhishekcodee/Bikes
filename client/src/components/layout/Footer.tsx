@@ -10,7 +10,7 @@ export function Footer() {
       <div className="container-x py-14 grid gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo />
-          <p className="mt-5 text-sm text-mute max-w-xs leading-relaxed">An online registration desk for motorcycles — applications, documents and approvals in one place.</p>
+          <p className="mt-5 text-sm text-mute max-w-xs leading-relaxed">Register your motorcycle, rent one from a verified host, or list your own: one platform for riders and owners.</p>
         </div>
         <div>
           <p className="eyebrow mb-4">Portal</p>
@@ -24,6 +24,8 @@ export function Footer() {
           <p className="eyebrow mb-4">Explore</p>
           <ul className="space-y-2.5 text-sm">
             <li><Link className="text-mute hover:text-fg" to="/motorcycles">Motorcycles</Link></li>
+            <li><Link className="text-mute hover:text-fg" to="/rent">Rent a bike</Link></li>
+            <li><Link className="text-mute hover:text-fg" to="/host">List your bike</Link></li>
             <li><Link className="text-mute hover:text-fg" to="/#process">How it works</Link></li>
             <li><Link className="text-mute hover:text-fg" to="/login">Sign in</Link></li>
           </ul>

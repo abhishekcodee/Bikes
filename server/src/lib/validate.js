@@ -20,13 +20,33 @@ export const password = z.string()
   .regex(/\d/, 'Password needs a number.');
 export const otp = z.string().regex(/^\d{6}$/, 'Code must be 6 digits.');
 
+/** Plain-language messages for zod's generic ones; custom messages written in schemas are kept as they are. */
+function friendly(issue) {
+  const generic = /^(Invalid input|Too (small|big)|Invalid (option|string|number|date|uuid|UUID))/.test(issue.message);
+  if (!generic) return issue.message;
+  if (issue.code === 'invalid_type' && issue.input === undefined) return 'Required.';
+  if (issue.code === 'too_small') {
+    if (issue.origin === 'string') return Number(issue.minimum) <= 1 ? 'Required.' : `Use at least ${issue.minimum} characters.`;
+    if (issue.origin === 'array') return `Add at least ${issue.minimum}.`;
+    return `Must be at least ${Number(issue.minimum).toLocaleString('en-IN')}.`;
+  }
+  if (issue.code === 'too_big') {
+    if (issue.origin === 'string') return `Use at most ${issue.maximum} characters.`;
+    if (issue.origin === 'array') return `At most ${issue.maximum} allowed.`;
+    return `Must be at most ${Number(issue.maximum).toLocaleString('en-IN')}.`;
+  }
+  if (issue.code === 'invalid_value') return 'Choose one of the options.';
+  if (issue.code === 'invalid_type') return issue.expected === 'number' ? 'Enter a number.' : 'Invalid value.';
+  return 'Invalid value.';
+}
+
 export function parse(schema, data) {
   const result = schema.safeParse(data);
   if (!result.success) {
     const fields = {};
     for (const issue of result.error.issues) {
       const key = issue.path.join('.') || '_';
-      if (!fields[key]) fields[key] = issue.message;
+      if (!fields[key]) fields[key] = friendly(issue);
     }
     throw badRequest('Please correct the highlighted fields.', fields);
   }

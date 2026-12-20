@@ -90,3 +90,54 @@ export function applicationsReportPdf(rows, filters) {
   doc.end();
   return doc;
 }
+
+const rs = (n) => `INR ${Number(n).toLocaleString('en-IN')}`;
+const ist = (d) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+
+/** Rental invoice built only from recorded booking, payment and refund rows. */
+export function rentalInvoicePdf(b) {
+  const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: `Invoice ${b.bookingNo}` } });
+  header(doc, 'Rental Invoice', `Generated ${ist(new Date())} IST`);
+  doc.font('Courier-Bold').fontSize(20).fillColor(ACCENT).text(b.bookingNo, 50, 150);
+  doc.font('Helvetica-Bold').fontSize(10).fillColor(INK).text(`STATUS: ${b.statusLabel.toUpperCase()}`, 50, 176);
+
+  let y = 210;
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(ACCENT).text('RENTAL', 50, y); y += 18;
+  y = row(doc, 'Rider', b.customer?.name, y);
+  y = row(doc, 'Host', b.host?.fullName || b.host?.name, y);
+  y = row(doc, 'Motorcycle', `${b.bike.brand} ${b.bike.model} (${b.bike.year})${b.bike.registrationNumber ? ` · ${b.bike.registrationNumber}` : ''}`, y);
+  y = row(doc, 'Pickup', `${ist(b.startsAt)} · ${b.bike.area}, ${b.bike.city}`, y);
+  y = row(doc, 'Return', ist(b.endsAt), y);
+  y = row(doc, 'Payment mode', b.paymentMode === 'online' ? 'Paid online' : b.paymentMode === 'at_pickup' ? 'Paid to host at pickup' : '—', y);
+
+  y += 8;
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(ACCENT).text('CHARGES', 50, y); y += 18;
+  const line = (label, amount, bold = false) => {
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10).fillColor(INK).text(label, 50, y, { width: 360 });
+    doc.text(amount, 410, y, { width: 135, align: 'right' });
+    y = Math.max(doc.y, y + 12) + 6;
+  };
+  for (const l of b.pricing?.lines ?? []) line(l.label, rs(l.amount));
+  if (b.pricing?.minHoursApplied) line(`Minimum booking of ${b.billedHours} h applied`, '');
+  line('Rental subtotal', rs(b.rentalAmount), true);
+  if (b.serviceFee) line('Service fee', rs(b.serviceFee));
+  line('Security deposit (refundable)', rs(b.deposit));
+  doc.moveTo(50, y).lineTo(545, y).strokeColor('#DDDDDD').stroke(); y += 8;
+  line('Total charged', rs(b.totalAmount), true);
+  if (b.depositDeduction) line(`Deducted from deposit: ${b.deductionReason ?? ''}`, rs(b.depositDeduction));
+
+  y += 8;
+  doc.font('Helvetica-Bold').fontSize(9).fillColor(ACCENT).text('PAYMENTS & REFUNDS', 50, y); y += 18;
+  if (!b.payments.length && !b.refunds.length) line('No payment recorded yet.', '');
+  for (const p of b.payments) line(`${ist(p.paidAt || p.createdAt)} · ${p.provider === 'offline' ? `Collected by host (${p.method ?? 'offline'})` : `Online${p.method ? ` (${p.method})` : ''}`} · ${p.status}`, rs(p.amount));
+  for (const r of b.refunds) line(`${ist(r.createdAt)} · Refund (${r.reason}) · ${r.status}`, `- ${rs(r.amount)}`);
+  doc.moveTo(50, y).lineTo(545, y).strokeColor('#DDDDDD').stroke(); y += 8;
+  line('Net paid', rs(b.paidAmount - b.refundedAmount), true);
+
+  if (y > 760) doc.addPage();
+  doc.page.margins.bottom = 0;
+  doc.font('Helvetica').fontSize(8).fillColor(MUTED)
+    .text('Generated from the booking, payment and refund records held by VANTA. Refund status reflects the latest update from the payment gateway.', 50, 780, { width: 495, align: 'center' });
+  doc.end();
+  return doc;
+}

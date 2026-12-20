@@ -11,6 +11,8 @@ import { Reveal } from '../components/ui/Reveal'
 import { Skeleton } from '../components/ui/Feedback'
 import { useApi } from '../hooks/useApi'
 import type { Motorcycle } from '../lib/types'
+import { RentalCard } from '../components/rentals/RentalUI'
+import type { RentalBike } from '../lib/rentals'
 
 const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
@@ -332,6 +334,69 @@ function Process() {
   )
 }
 
+/* ───────────────────────── PLATFORM (3-in-1) ───────────────────────── */
+const PILLARS = [
+  { n: '01', k: 'Register', t: 'Register your bike', d: 'Apply online, upload documents and follow every step of the approval.', to: '/dashboard/new', cta: 'Start registration', img: '/images/bikes/ktm-390-duke.jpg', credit: 'Mohsan Ali / Pexels' },
+  { n: '02', k: 'Rent', t: 'Rent a bike', d: 'Book motorcycles and scooters from verified local hosts, with live availability and the full price up front.', to: '/rent', cta: 'Find a bike', img: '/images/bikes/royal-enfield-himalayan-450.jpg', credit: 'Pexels' },
+  { n: '03', k: 'Host', t: 'List your bike', d: 'Earn from your motorcycle when you are not riding it. You set prices, dates and approve every rider.', to: '/host', cta: 'Become a host', img: '/images/bikes/royal-enfield-classic-350.jpg', credit: 'Lalak Katiyar / Pexels' },
+]
+
+function Platform() {
+  const [active, setActive] = useState(0)
+  return (
+    <section className="relative border-b border-line">
+      <div className="container-x pt-24 sm:pt-32 pb-10">
+        <p className="eyebrow mb-4">One platform</p>
+        <h2 className="display text-6xl sm:text-8xl lg:text-9xl max-w-[14ch]"><SplitText text={'Register.\nRent. Host.'} accentLast /></h2>
+      </div>
+      <div className="container-x pb-24 sm:pb-32 grid lg:grid-cols-[1fr_1.15fr] gap-10 lg:gap-16 items-stretch">
+        <ol className="border-t border-line">
+          {PILLARS.map((p, i) => (
+            <li key={p.k} onMouseEnter={() => setActive(i)} onFocus={() => setActive(i)} className="border-b border-line">
+              <Link to={p.to} data-cursor={p.k} className="group grid grid-cols-[52px_1fr_auto] gap-4 py-7 sm:py-9 items-start">
+                <span className={`font-mono text-[12px] pt-2 transition-colors ${active === i ? 'text-signal' : 'text-dim'}`}>{p.n}</span>
+                <div>
+                  <h3 className={`display text-4xl sm:text-6xl transition-colors ${active === i ? 'text-fg' : 'text-fg/40'}`}>{p.t}</h3>
+                  <motion.p initial={false} animate={{ height: active === i ? 'auto' : 0, opacity: active === i ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="overflow-hidden">
+                    <span className="block pt-3 text-mute max-w-md leading-relaxed">{p.d}</span>
+                    <span className="mt-4 inline-block font-display uppercase tracking-[0.14em] text-[14px] text-signal">{p.cta} →</span>
+                  </motion.p>
+                </div>
+                <span className={`pt-3 transition-transform duration-500 ${active === i ? 'translate-x-0 text-signal' : '-translate-x-2 text-dim'}`}>→</span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+        <div className="relative min-h-[380px] lg:min-h-0 overflow-hidden border border-line">
+          {PILLARS.map((p, i) => (
+            <motion.img key={p.k} src={p.img} alt="" loading="lazy" initial={false}
+              animate={{ opacity: active === i ? 1 : 0, scale: active === i ? 1 : 1.08, clipPath: active === i ? 'inset(0% 0% 0% 0%)' : 'inset(0% 0% 0% 100%)' }}
+              transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-0 h-full w-full object-cover" />
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-t from-ink-950/80 via-transparent to-transparent" />
+          <p className="absolute left-5 bottom-5 display text-[22vw] sm:text-[10rem] lg:text-[9rem] leading-none text-white/[0.08] select-none">{PILLARS[active].k}</p>
+          <p className="absolute right-3 top-3 font-mono text-[9px] tracking-wider text-fg/50 bg-ink-950/50 px-1.5 py-0.5">© {PILLARS[active].credit}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ───────────────────────── LIVE RENTALS (only real listings) ───────────────────────── */
+function RentNow() {
+  const { data } = useApi<{ bikes: RentalBike[]; total: number }>('/rentals/bikes?limit=3')
+  if (!data?.bikes.length) return null
+  return (
+    <section className="container-x py-24 sm:py-32 border-b border-line">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+        <div><p className="eyebrow mb-4">Available to rent</p><h2 className="display text-6xl sm:text-8xl"><SplitText text={'Ride one\nthis weekend'} accentLast /></h2></div>
+        <ButtonLink to="/rent" variant="outline" arrow>All {data.total} bikes</ButtonLink>
+      </div>
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-6">{data.bikes.map((b, i) => <RentalCard key={b.id} bike={b} index={i} />)}</div>
+    </section>
+  )
+}
+
 /* ───────────────────────── TRACK CTA (full-screen photo) ───────────────────────── */
 function TrackCta() {
   const nav = useNavigate()
@@ -382,10 +447,12 @@ export default function Home() {
       )}
       <Hero bike={pick(0)} content={c} />
       <Marquee items={brands} />
+      <Platform />
       <Showroom bikes={featured.length ? featured : bikes} loading={all.loading} />
       <Numbers bike={pick(0)} />
       <Why bike={pick(1)} />
       <Process />
+      <RentNow />
       <TrackCta />
     </>
   )
