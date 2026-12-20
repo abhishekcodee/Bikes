@@ -61,6 +61,19 @@
   .tick-corners::after { bottom: -1px; right: -1px; border-bottom: 1px solid; border-right: 1px solid; }
 }
 
+@media (pointer: fine) {
+  html.has-cursor, html.has-cursor * { cursor: none !important; }
+}
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.grain::after {
+  content: ""; position: absolute; inset: -50%; pointer-events: none; opacity: 0.07; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 1.2s steps(6) infinite;
+}
+@keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-4%,3%)} 50%{transform:translate(3%,-4%)} 75%{transform:translate(-2%,-2%)} 100%{transform:translate(0,0)} }
+@keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes shimmer { to { transform: translateX(100%); } }
 @keyframes spin-slow { to { transform: rotate(360deg); } }
 @keyframes scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(400%); } }

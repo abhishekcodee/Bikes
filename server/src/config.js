@@ -23,6 +23,9 @@ export const config = {
   clientOrigins: (env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((s) => s.trim()).filter(Boolean),
   uploadDir: env.UPLOAD_DIR || new URL('../storage/uploads', import.meta.url).pathname,
   maxUploadMb: Number(env.MAX_UPLOAD_MB || 5),
+  // Public catalogue media (photos, GLB models). Separate from private applicant documents.
+  mediaDir: env.MEDIA_DIR || new URL('../storage/media', import.meta.url).pathname,
+  maxModelMb: Number(env.MAX_MODEL_MB || 40),
   trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProd ? 1 : 0,
   smtp: {
     host: env.SMTP_HOST,

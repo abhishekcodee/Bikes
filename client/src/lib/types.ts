@@ -41,6 +41,8 @@ export interface Motorcycle {
   description: string | null
   colors: BikeColor[]
   modelUrl: string | null
+  imageUrl: string | null
+  imageCredit: string | null
   isFeatured: boolean
   isActive: boolean
   sortOrder: number

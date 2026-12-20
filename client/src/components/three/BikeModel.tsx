@@ -1,8 +1,6 @@
 import { Component, Suspense, useLayoutEffect, useMemo, type ReactNode } from 'react'
 import * as THREE from 'three'
 import { useGLTF } from '@react-three/drei'
-import { ProceduralBike } from './ProceduralBike'
-import type { BodyStyle } from '../../lib/types'
 
 /** Target bike length in scene units — GLB assets are rescaled to match the procedural model. */
 const TARGET_LENGTH = 2.05
@@ -50,22 +48,17 @@ function GltfBike({ url, color }: { url: string; color: string }) {
   return <primitive object={model} />
 }
 
-class Fallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+class Fallback extends Component<{ onError?: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(err: unknown) { console.warn('[3d] model failed to load, using procedural placeholder.', err) }
-  render() { return this.state.failed ? this.props.fallback : this.props.children }
+  componentDidCatch(err: unknown) { console.warn('[3d] model failed to load.', err); this.props.onError?.() }
+  render() { return this.state.failed ? null : this.props.children }
 }
 
-/**
- * Renders a licensed GLB/GLTF asset when `url` is provided, otherwise (or on load failure)
- * the procedural placeholder. The placeholder is centred on the origin like normalised assets.
- */
-export function BikeModel({ url, color, style }: { url?: string | null; color: string; style: BodyStyle }) {
-  const placeholder = <ProceduralBike color={color} style={style} />
-  if (!url) return placeholder
+/** Renders a licensed GLB/GLTF asset, normalised to the scene. Nothing is drawn if it cannot load. */
+export function BikeModel({ url, color, onError }: { url: string; color: string; onError?: () => void }) {
   return (
-    <Fallback fallback={placeholder}>
+    <Fallback onError={onError}>
       <Suspense fallback={null}>
         <GltfBike url={url} color={color} />
       </Suspense>

@@ -13,7 +13,7 @@ export function serializeModel(m) {
     id: m.id, slug: m.slug, brand: m.brand, name: m.name, category: m.category, bodyStyle: m.body_style,
     engineCc: m.engine_cc, engineType: m.engine_type, power: m.power, torque: m.torque, weight: m.weight,
     fuelType: m.fuel_type, tagline: m.tagline, description: m.description, colors: m.colors, modelUrl: m.model_url,
-    isFeatured: m.is_featured, isActive: m.is_active, sortOrder: m.sort_order,
+    imageUrl: m.image_url, imageCredit: m.image_credit, isFeatured: m.is_featured, isActive: m.is_active, sortOrder: m.sort_order,
   };
 }
 

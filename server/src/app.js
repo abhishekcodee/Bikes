@@ -29,6 +29,12 @@ export function createApp() {
     res.json({ ok: true });
   });
 
+  // Public catalogue media: immutable random filenames, so cache aggressively.
+  app.use('/api/media', express.static(config.mediaDir, {
+    fallthrough: false, immutable: true, maxAge: '365d', dotfiles: 'deny', index: false,
+    setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+  }));
+
   app.use('/api', apiLimiter, originGuard, loadUser);
   app.use('/api', publicRoutes);
   app.use('/api/auth', authRoutes);

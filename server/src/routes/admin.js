@@ -9,6 +9,7 @@ import { publicUser, USER_COLUMNS } from '../lib/users.js';
 import { notify } from '../services/notify.js';
 import { sendMail, statusEmail } from '../lib/mailer.js';
 import { serializeModel } from './public.js';
+import { mediaUpload, saveMedia, removeMedia } from '../lib/media.js';
 
 const router = Router();
 const uuidParam = z.object({ id: z.uuid() });
@@ -185,11 +186,13 @@ const modelSchema = z.object({
   fuelType: z.enum(['Petrol', 'Electric', 'Hybrid', 'CNG']),
   tagline: optionalText(160), description: optionalText(3000),
   colors: z.array(colorSchema).min(1, 'Add at least one colour.').max(8),
-  modelUrl: z.union([z.literal(''), z.null(), z.string().trim().max(400).regex(/^(https:\/\/|\/models\/)[\w\-./%]+\.(glb|gltf)$/i, 'Use an https:// or /models/ URL ending in .glb or .gltf.')]).optional().transform((v) => v || null),
+  modelUrl: z.union([z.literal(''), z.null(), z.string().trim().max(400).regex(/^(https:\/\/|\/models\/|\/api\/media\/)[\w\-./%]+\.(glb|gltf)$/i, 'Use an uploaded model, or an https:// or /models/ URL ending in .glb or .gltf.')]).optional().transform((v) => v || null),
+  imageUrl: z.union([z.literal(''), z.null(), z.string().trim().max(400).regex(/^(https:\/\/|\/images\/|\/api\/media\/)[\w\-./%]+\.(jpe?g|png|webp)$/i, 'Use an uploaded photo, or an https:// or /images/ URL ending in .jpg, .png or .webp.')]).optional().transform((v) => v || null),
+  imageCredit: optionalText(300),
   isFeatured: z.boolean(), isActive: z.boolean(), sortOrder: z.coerce.number().int().min(0).max(999),
 });
 const modelValues = (m) => [m.slug, m.brand, m.name, m.category, m.bodyStyle, m.engineCc, m.engineType, m.power, m.torque, m.weight,
-  m.fuelType, m.tagline, m.description, JSON.stringify(m.colors), m.modelUrl, m.isFeatured, m.isActive, m.sortOrder];
+  m.fuelType, m.tagline, m.description, JSON.stringify(m.colors), m.modelUrl, m.isFeatured, m.isActive, m.sortOrder, m.imageUrl, m.imageCredit];
 
 router.get('/motorcycles', async (_req, res) => {
   const { rows } = await query(`SELECT * FROM motorcycle_models ORDER BY sort_order, name`);
@@ -201,8 +204,8 @@ router.post('/motorcycles', async (req, res) => {
   try {
     const { rows } = await query(
       `INSERT INTO motorcycle_models (slug, brand, name, category, body_style, engine_cc, engine_type, power, torque, weight, fuel_type,
-         tagline, description, colors, model_url, is_featured, is_active, sort_order)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`, modelValues(m));
+         tagline, description, colors, model_url, is_featured, is_active, sort_order, image_url, image_credit)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING *`, modelValues(m));
     res.status(201).json({ message: 'Motorcycle added.', motorcycle: serializeModel(rows[0]) });
   } catch (err) {
     if (err.code === '23505') throw conflict('That slug is already used.');
@@ -216,8 +219,8 @@ router.put('/motorcycles/:id', async (req, res) => {
   try {
     const { rows } = await query(
       `UPDATE motorcycle_models SET slug=$1, brand=$2, name=$3, category=$4, body_style=$5, engine_cc=$6, engine_type=$7, power=$8, torque=$9,
-         weight=$10, fuel_type=$11, tagline=$12, description=$13, colors=$14, model_url=$15, is_featured=$16, is_active=$17, sort_order=$18, updated_at=now()
-       WHERE id=$19 RETURNING *`, [...modelValues(m), id]);
+         weight=$10, fuel_type=$11, tagline=$12, description=$13, colors=$14, model_url=$15, is_featured=$16, is_active=$17, sort_order=$18, image_url=$19, image_credit=$20, updated_at=now()
+       WHERE id=$21 RETURNING *`, [...modelValues(m), id]);
     if (!rows[0]) throw notFound('Motorcycle not found.');
     res.json({ message: 'Motorcycle updated.', motorcycle: serializeModel(rows[0]) });
   } catch (err) {
@@ -226,10 +229,28 @@ router.put('/motorcycles/:id', async (req, res) => {
   }
 });
 
+/** Upload a photo or a GLB model for a catalogue entry; replaces (and deletes) the previous upload. */
+const uploadMedia = (kind) => async (req, res) => {
+  const { id } = parse(uuidParam, { id: req.params.id });
+  const col = kind === 'image' ? 'image_url' : 'model_url';
+  const cur = await query(`SELECT ${col} AS url FROM motorcycle_models WHERE id=$1`, [id]);
+  if (!cur.rowCount) throw notFound('Motorcycle not found.');
+  const url = await saveMedia(req.file, kind);
+  const credit = kind === 'image' ? parse(z.object({ credit: optionalText(300) }), req.body).credit : undefined;
+  const { rows } = await query(
+    `UPDATE motorcycle_models SET ${col}=$1, image_credit = CASE WHEN $3 THEN $4 ELSE image_credit END, updated_at=now() WHERE id=$2 RETURNING *`,
+    [url, id, kind === 'image', credit ?? null]);
+  await removeMedia(cur.rows[0].url);
+  res.status(201).json({ message: kind === 'image' ? 'Photo uploaded.' : '3D model uploaded.', motorcycle: serializeModel(rows[0]) });
+};
+router.post('/motorcycles/:id/image', mediaUpload.single('file'), uploadMedia('image'));
+router.post('/motorcycles/:id/model', mediaUpload.single('file'), uploadMedia('model'));
+
 router.delete('/motorcycles/:id', async (req, res) => {
   const { id } = parse(uuidParam, req.params);
-  const r = await query(`DELETE FROM motorcycle_models WHERE id=$1`, [id]);
+  const r = await query(`DELETE FROM motorcycle_models WHERE id=$1 RETURNING image_url, model_url`, [id]);
   if (!r.rowCount) throw notFound('Motorcycle not found.');
+  await Promise.all([removeMedia(r.rows[0].image_url), removeMedia(r.rows[0].model_url)]);
   res.json({ message: 'Motorcycle removed.' });
 });
 

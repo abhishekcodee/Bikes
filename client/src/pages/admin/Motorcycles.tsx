@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useApi } from '../../hooks/useApi'
 import { api, ApiError } from '../../lib/api'
 import type { BikeColor, BodyStyle, Motorcycle } from '../../lib/types'
@@ -12,7 +12,7 @@ import { useToast } from '../../lib/toast'
 type Form = Omit<Motorcycle, 'id'>
 const blank: Form = {
   slug: '', brand: '', name: '', category: '', bodyStyle: 'naked', engineCc: 0, engineType: '', power: '', torque: '', weight: '', fuelType: 'Petrol',
-  tagline: '', description: '', colors: [{ name: 'Gloss Black', hex: '#111114' }], modelUrl: '', isFeatured: false, isActive: true, sortOrder: 0,
+  tagline: '', description: '', colors: [{ name: 'Gloss Black', hex: '#111114' }], modelUrl: '', imageUrl: '', imageCredit: '', isFeatured: false, isActive: true, sortOrder: 0,
 }
 
 export default function AdminMotorcycles() {
@@ -23,10 +23,30 @@ export default function AdminMotorcycles() {
   const [busy, setBusy] = useState(false)
   const [confirmDel, setConfirmDel] = useState<Motorcycle | null>(null)
   const toast = useToast()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [uploadTarget, setUploadTarget] = useState<{ m: Motorcycle; kind: 'image' | 'model' } | null>(null)
+  const [uploading, setUploading] = useState<string | null>(null)
+
+  const pickFile = (m: Motorcycle, kind: 'image' | 'model') => {
+    setUploadTarget({ m, kind })
+    if (fileRef.current) { fileRef.current.accept = kind === 'image' ? 'image/jpeg,image/png,image/webp' : '.glb,model/gltf-binary'; fileRef.current.click() }
+  }
+  const upload = async (file: File) => {
+    if (!uploadTarget) return
+    const { m, kind } = uploadTarget
+    const credit = kind === 'image' ? window.prompt('Photo credit (photographer / licence), shown on the site:', m.imageCredit ?? '') : null
+    const fd = new FormData()
+    fd.append('file', file)
+    if (credit) fd.append('credit', credit)
+    setUploading(m.id + kind)
+    try { const r = await api<{ message: string }>(`/admin/motorcycles/${m.id}/${kind}`, { body: fd }); toast(r.message, 'success'); reload() }
+    catch (e) { toast((e as ApiError).message, 'error') }
+    finally { setUploading(null); setUploadTarget(null); if (fileRef.current) fileRef.current.value = '' }
+  }
 
   const open = (m?: Motorcycle) => {
     setFields({}); setErr(null)
-    if (m) { const { id, ...rest } = m; setEditing({ id, form: { ...rest, modelUrl: rest.modelUrl ?? '' } }) } else setEditing({ form: { ...blank, colors: [...blank.colors] } })
+    if (m) { const { id, ...rest } = m; setEditing({ id, form: { ...rest, modelUrl: rest.modelUrl ?? '', imageUrl: rest.imageUrl ?? '', imageCredit: rest.imageCredit ?? '' } }) } else setEditing({ form: { ...blank, colors: [...blank.colors] } })
   }
   const setF = (patch: Partial<Form>) => setEditing((e) => (e ? { ...e, form: { ...e.form, ...patch } } : e))
 
@@ -49,14 +69,15 @@ export default function AdminMotorcycles() {
   return (
     <>
       <PageHead eyebrow="Registry console" title="Motorcycles" actions={<Button onClick={() => open()} arrow>Add motorcycle</Button>}>
-        The public catalogue and 3D showroom. Attach a licensed GLB/GLTF model URL to replace the studio placeholder.
+        The public catalogue and showroom. Upload a real photo for each motorcycle, and a licensed .glb 3D model to enable the interactive 3D viewer.
       </PageHead>
+      <input ref={fileRef} type="file" className="hidden" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
       {loading ? <TableSkeleton cols={6} /> : error ? <ErrorState message={error.message} onRetry={reload} /> : !data?.motorcycles.length ? (
         <EmptyState title="Catalogue is empty" body="Add the first motorcycle to populate the showroom." action={<Button onClick={() => open()}>Add motorcycle</Button>} />
       ) : (
         <div className="border border-line overflow-x-auto">
-          <table className="w-full text-sm min-w-[820px]">
-            <thead><tr className="border-b border-line text-left">{['Order', 'Motorcycle', 'Category', 'Engine', '3D model', 'Visibility', ''].map((h) => <th key={h} className="px-5 py-3 font-mono text-[10.5px] tracking-[0.14em] uppercase text-dim font-normal">{h}</th>)}</tr></thead>
+          <table className="w-full text-sm min-w-[1000px]">
+            <thead><tr className="border-b border-line text-left">{['Order', 'Motorcycle', 'Category', 'Engine', 'Photo', '3D model', 'Visibility', ''].map((h) => <th key={h} className="px-5 py-3 font-mono text-[10.5px] tracking-[0.14em] uppercase text-dim font-normal">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">
               {data.motorcycles.map((m) => (
                 <tr key={m.id} className="hover:bg-ink-900">
@@ -64,7 +85,16 @@ export default function AdminMotorcycles() {
                   <td className="px-5 py-4"><span className="text-fg">{m.brand} {m.name}</span><span className="flex gap-1 mt-1.5">{m.colors.map((c) => <span key={c.hex} className="h-2.5 w-2.5" style={{ background: c.hex }} />)}</span></td>
                   <td className="px-5 py-4 text-mute">{m.category} <span className="text-dim">/ {m.bodyStyle}</span></td>
                   <td className="px-5 py-4 font-mono text-mute">{m.engineCc} cc</td>
-                  <td className="px-5 py-4 font-mono text-[10.5px]">{m.modelUrl ? <span className="text-ok">GLB ATTACHED</span> : <span className="text-dim">PLACEHOLDER</span>}</td>
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      {m.imageUrl ? <img src={m.imageUrl} alt="" className="h-10 w-16 object-cover border border-line" /> : <span className="h-10 w-16 border border-dashed border-line-strong" />}
+                      <button onClick={() => pickFile(m, 'image')} disabled={uploading === m.id + 'image'} className="font-mono text-[10.5px] tracking-widest text-signal hover:text-fg disabled:opacity-40">{uploading === m.id + 'image' ? 'UPLOADING…' : m.imageUrl ? 'REPLACE' : 'UPLOAD'}</button>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 font-mono text-[10.5px]">
+                    {m.modelUrl ? <span className="text-ok block">GLB ATTACHED</span> : <span className="text-dim block">NONE</span>}
+                    <button onClick={() => pickFile(m, 'model')} disabled={uploading === m.id + 'model'} className="mt-1 tracking-widest text-signal hover:text-fg disabled:opacity-40">{uploading === m.id + 'model' ? 'UPLOADING…' : m.modelUrl ? 'REPLACE .GLB' : 'UPLOAD .GLB'}</button>
+                  </td>
                   <td className="px-5 py-4 font-mono text-[10.5px] tracking-widest">{m.isActive ? <span className="text-ok">LIVE</span> : <span className="text-dim">HIDDEN</span>}{m.isFeatured && <span className="text-signal"> · FEATURED</span>}</td>
                   <td className="px-5 py-4 text-right whitespace-nowrap">
                     <button onClick={() => open(m)} className="font-mono text-[10.5px] tracking-widest text-mute hover:text-fg mr-4">EDIT</button>
@@ -98,7 +128,9 @@ export default function AdminMotorcycles() {
             <Input label="Tagline" value={f.tagline ?? ''} onChange={(e) => setF({ tagline: e.target.value })} maxLength={160} />
             <Textarea label="Description" value={f.description ?? ''} onChange={(e) => setF({ description: e.target.value })} />
             <Input label="3D model URL (GLB/GLTF)" value={f.modelUrl ?? ''} onChange={(e) => setF({ modelUrl: e.target.value })} error={fields.modelUrl}
-              placeholder="/models/my-bike.glb or https://…" hint="Leave empty to use the studio placeholder. Name paint materials “paint” or “body” to enable recolouring." />
+              placeholder="/models/my-bike.glb or https://…" hint="Or use UPLOAD .GLB in the table. Name paint materials “paint” or “body” to enable recolouring." />
+            <Input label="Photo URL" value={f.imageUrl ?? ''} onChange={(e) => setF({ imageUrl: e.target.value })} error={fields.imageUrl} placeholder="Set by UPLOAD in the table, or /images/… / https://…" />
+            <Input label="Photo credit" value={f.imageCredit ?? ''} onChange={(e) => setF({ imageCredit: e.target.value })} maxLength={300} placeholder="Photographer, licence (e.g. CC BY-SA 4.0)" hint="Required by most photo licences; shown on the image." />
             <div>
               <p className="eyebrow !text-[10.5px] mb-2">Colours</p>
               <div className="space-y-2">

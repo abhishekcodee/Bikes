@@ -10,9 +10,10 @@ server/   Node.js + Express 5 REST API + PostgreSQL (pg) + JWT cookie sessions  
 ```
 
 Nothing in the UI is mocked: every list, count and chart comes from the database, and every button calls
-the API. The only seeded content is the showroom catalogue (three VANTA studio model lines), which is
-ordinary website content editable or deletable from **Admin → Motorcycles**. No users, applications or
-statistics are seeded.
+the API. The only seeded content is the showroom catalogue — real motorcycles (Royal Enfield Himalayan 450,
+KTM 390 Duke, Royal Enfield Classic 350, Yamaha R15 V4) with manufacturer-published specifications — which
+is ordinary website content editable or deletable from **Admin → Motorcycles**. Photos are real, freely
+licensed photographs with on-image credits. No users, applications or statistics are seeded.
 
 ---
 
@@ -97,14 +98,29 @@ Admin: `/admin` (analytics) · `/admin/applications[/:id]` · `/admin/users` · 
 * **Motion** – one easing (`cubic-bezier(0.16,1,0.3,1)`), masked headline reveal, scroll reveals once, damped 3D pointer parallax. `prefers-reduced-motion` is respected.
 * Tokens live in `client/src/index.css` (`@theme`).
 
-## 6. 3D assets
+## 6. Photos, 3D models and motion
 
-No licensed motorcycle models ship with this repository. Instead there is a **replaceable placeholder system**:
+**No drawn or generated motorcycles are shown.** Every bike on the site is a real photograph, or a real 3D model once one is uploaded.
 
-* `ProceduralBike` builds a parametric motorcycle from primitives in four body styles (`naked`, `sport`, `adventure`, `cruiser`) with live paint changes. The viewer labels it “Studio placeholder model”.
-* To use a real asset: put a licensed `.glb`/`.gltf` in `client/public/models/` (or host it on an `https://` CDN with CORS) and set **Admin → Motorcycles → 3D model URL** (e.g. `/models/strada-990.glb`).
-* `BikeModel` loads it with `useGLTF`, auto-scales it to the scene (longest side ≈ 2.05 units), sits it on the floor, enables shadows, and recolours every material whose name contains `paint`, `body`, `tank`, `fairing`, `livery` or `color`. If loading fails it falls back to the placeholder.
-* Prefer Draco/Meshopt-compressed GLBs under ~8 MB for mobile.
+* **Photos** – each catalogue entry has `image_url` + `image_credit`. Upload in **Admin → Motorcycles → Photo → Upload**
+  (JPG/PNG/WebP ≤ 8 MB, checked by file signature), or import freely licensed photos from Wikimedia Commons:
+  ```bash
+  cd server
+  npm run fetch-photos -- --list x "KTM 390 Duke"                     # candidates (CC0 / PD / CC BY / CC BY-SA only)
+  npm run fetch-photos -- --set ktm-390-duke "File:Some photo.jpg"   # download, resize to 2000 px, attach with credit
+  ```
+  Credits ("photographer / Wikimedia Commons, licence") are displayed on every image, as the licences require.
+  Photos without an image show a typographic placeholder that says "Photo coming soon", never a fake picture.
+* **3D models** – upload a licensed binary glTF (`.glb`, ≤ 40 MB) in **Admin → Motorcycles → 3D model → Upload .GLB**. The
+  motorcycle page then offers a **3D viewer** (orbit, zoom, front/side/rear/top, auto-rotate, live paint). `BikeModel` auto-scales the asset,
+  sits it on the floor and recolours materials named `paint`, `body`, `tank`, `fairing`, `livery` or `color`. Good sources: manufacturer
+  press kits, Sketchfab (check the licence; CC BY needs credit), CGTrader/TurboSquid (paid). Prefer Draco/Meshopt-compressed files under ~10 MB.
+* **Hero 3D** – a floating, mouse- and scroll-reactive 3D registration plate and documents (`HeroScene.tsx`), rendered on a transparent
+  canvas over the cinematic photo. Its textures are drawn on a canvas at runtime, so there are no extra downloads.
+* **Motion** – Framer Motion for scroll-linked transforms (hero parallax, horizontal showroom, sticky process story, clip-reveal images),
+  masked text reveals, counters, magnetic buttons, page transitions and a first-visit preloader. Lenis provides inertial smooth scrolling on
+  mouse/trackpad only. Touch devices keep native scrolling, and `prefers-reduced-motion` turns smooth scrolling and the custom cursor off.
+  GSAP was not added: Framer Motion already covers the same scroll effects, so a second animation library would only add weight.
 
 ## 7. Local setup
 

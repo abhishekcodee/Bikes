@@ -5,6 +5,9 @@ import { ToastProvider } from './lib/toast'
 import { SiteLayout, ScrollManager } from './components/layout/SiteLayout'
 import { RequireAuth, GuestOnly } from './components/layout/Guards'
 import { Loader } from './components/ui/Feedback'
+import { SmoothScroll } from './components/motion/SmoothScroll'
+import { Cursor } from './components/motion/Cursor'
+import { Preloader } from './components/motion/Preloader'
 
 const Home = lazy(() => import('./pages/Home'))
 const Motorcycles = lazy(() => import('./pages/Motorcycles'))
@@ -39,6 +42,9 @@ export default function App() {
       <AuthProvider>
         <ToastProvider>
           <ScrollManager />
+          <SmoothScroll />
+          <Cursor />
+          <Preloader />
           <Suspense fallback={<div className="min-h-dvh flex items-center justify-center"><Loader /></div>}>
             <Routes>
               <Route element={<SiteLayout />}>

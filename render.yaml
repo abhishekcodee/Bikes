@@ -24,6 +24,8 @@ services:
         sync: false
       - key: UPLOAD_DIR
         value: /var/data/uploads
+      - key: MEDIA_DIR
+        value: /var/data/media
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER

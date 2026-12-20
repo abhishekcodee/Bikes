@@ -1,149 +1,276 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from 'framer-motion'
 import { ButtonLink, Button } from '../components/ui/Button'
+import { Magnetic } from '../components/motion/Magnetic'
+import { SplitText } from '../components/motion/SplitText'
+import { Counter } from '../components/motion/Counter'
+import { BikePhoto } from '../components/BikePhoto'
 import { Reveal } from '../components/ui/Reveal'
 import { Skeleton } from '../components/ui/Feedback'
 import { useApi } from '../hooks/useApi'
 import type { Motorcycle } from '../lib/types'
 
-const HeroCanvas = lazy(() => import('../components/three/HeroCanvas'))
-const Preview = lazy(() => import('../components/three/Preview'))
+const HeroScene = lazy(() => import('../components/three/HeroScene'))
 
 const FALLBACK_HEADLINE = 'RIDE BEYOND LIMITS.'
+const num = (s: string | null | undefined) => (s ? Number(/[\d.]+/.exec(s.replace(/,/g, ''))?.[0] ?? NaN) : NaN)
 
-function AnimatedHeadline({ text }: { text: string }) {
-  const words = text.split(' ')
-  return (
-    <h1 className="display text-[17vw] sm:text-[13vw] lg:text-[9.6vw] xl:text-[150px] font-extrabold leading-[0.82]" aria-label={text}>
-      {words.map((w, i) => (
-        <span key={i} className="inline-block overflow-hidden align-bottom mr-[0.18em] pb-[0.04em]" aria-hidden>
-          <motion.span className={`inline-block ${i === words.length - 1 ? 'text-signal' : ''}`} initial={{ y: '105%' }} animate={{ y: 0 }}
-            transition={{ duration: 1.1, delay: 0.25 + i * 0.12, ease: [0.16, 1, 0.3, 1] }}>
-            {w}
-          </motion.span>
-        </span>
-      ))}
-    </h1>
-  )
-}
-
+/* ───────────────────────── HERO ───────────────────────── */
 function Hero({ bike, content }: { bike?: Motorcycle; content: Record<string, string> }) {
-  const [color, setColor] = useState<string | null>(null)
-  const paint = color ?? bike?.colors[0]?.hex ?? '#E8501A'
-  return (
-    <section className="relative h-[100svh] min-h-[640px] overflow-hidden">
-      <div className="absolute inset-0">
-        <Suspense fallback={<div className="h-full w-full bg-ink-950" />}>
-          <HeroCanvas color={paint} style={bike?.bodyStyle ?? 'naked'} modelUrl={bike?.modelUrl} />
-        </Suspense>
-      </div>
-      {/* vignette for text legibility */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_60%_45%,transparent_35%,rgba(10,10,11,0.85)_100%)]" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-ink-950 via-ink-950/70 to-transparent" />
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1.08, 1.25])
+  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '18%'])
+  const textY = useTransform(scrollYProgress, [0, 1], ['0%', '-35%'])
+  const fade = useTransform(scrollYProgress, [0, 0.7], [1, 0])
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const px = useSpring(useTransform(mx, (v) => v * -18), { stiffness: 60, damping: 20 })
+  const py = useSpring(useTransform(my, (v) => v * -12), { stiffness: 60, damping: 20 })
+  const headline = (content.hero_headline || FALLBACK_HEADLINE).trim()
+  const words = headline.split(' ')
+  const split = words.length > 2 ? `${words.slice(0, Math.ceil(words.length / 2)).join(' ')}\n${words.slice(Math.ceil(words.length / 2)).join(' ')}` : headline
 
-      <div className="pointer-events-none relative h-full container-x flex flex-col justify-end pb-10 sm:pb-14">
-        <motion.p className="eyebrow mb-5 flex items-center gap-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1, duration: 0.8 }}>
-          <span className="h-px w-8 bg-signal" /> Motorcycle registration portal
+  return (
+    <section ref={ref} className="relative h-[100svh] min-h-[680px] overflow-hidden grain"
+      onPointerMove={(e) => { mx.set(e.clientX / innerWidth - 0.5); my.set(e.clientY / innerHeight - 0.5) }}>
+      {/* cinematic photo */}
+      <motion.div className="absolute inset-0" style={{ scale: bgScale, y: bgY }}>
+        <motion.div className="absolute -inset-6" style={{ x: px, y: py }}>
+          {bike?.imageUrl ? (
+            <motion.img src={bike.imageUrl} alt="" fetchPriority="high" decoding="async" initial={{ opacity: 0, scale: 1.12 }} animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 2.4, ease: [0.16, 1, 0.3, 1] }} className="h-full w-full object-cover object-[60%_50%]" />
+          ) : <div className="h-full w-full grid-bg opacity-70" />}
+        </motion.div>
+      </motion.div>
+      {/* grade */}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(10,10,11,0.94)_0%,rgba(10,10,11,0.72)_38%,rgba(10,10,11,0.25)_70%,rgba(10,10,11,0.55)_100%)]" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-ink-950 via-ink-950/60 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink-950/80 to-transparent" />
+
+      {/* floating 3D registration plate */}
+      <motion.div className="absolute inset-0" style={{ opacity: fade }} data-cursor="Move">
+        <Suspense fallback={null}><HeroScene progress={scrollYProgress} /></Suspense>
+      </motion.div>
+
+      <motion.div className="pointer-events-none relative z-[2] h-full container-x flex flex-col justify-end pb-8 sm:pb-12" style={{ y: textY, opacity: fade }}>
+        <motion.p className="eyebrow mb-6 flex items-center gap-3" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3, duration: 0.8 }}>
+          <span className="h-px w-10 bg-signal" /> Online motorcycle registration
         </motion.p>
-        <AnimatedHeadline text={content.hero_headline || FALLBACK_HEADLINE} />
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,520px)_1fr] lg:items-end">
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}>
-            <p className="text-[15px] sm:text-base text-mute leading-relaxed max-w-[480px]">{content.hero_subtitle}</p>
+        <h1 className="display font-extrabold text-[15.5vw] sm:text-[12vw] lg:text-[9.4vw] xl:text-[148px] leading-[0.84] max-w-[12ch]">
+          <SplitText text={split} accentLast inView={false} delay={0.35} />
+        </h1>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,500px)_1fr] lg:items-end">
+          <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 1, ease: [0.16, 1, 0.3, 1] }}>
+            <p className="text-[15px] sm:text-base text-fg/75 leading-relaxed max-w-[460px]">{content.hero_subtitle}</p>
             <div className="pointer-events-auto mt-8 flex flex-col sm:flex-row gap-3">
-              <ButtonLink to="/register" size="lg" arrow>Register your bike</ButtonLink>
-              <ButtonLink to="/motorcycles" size="lg" variant="outline">Explore motorcycles</ButtonLink>
+              <Magnetic><ButtonLink to="/register" size="lg" arrow className="w-full sm:w-auto">Register your bike</ButtonLink></Magnetic>
+              <Magnetic><ButtonLink to="/motorcycles" size="lg" variant="outline" className="w-full sm:w-auto backdrop-blur-sm bg-ink-950/20">Explore motorcycles</ButtonLink></Magnetic>
             </div>
           </motion.div>
           {bike && (
-            <motion.div className="pointer-events-auto hidden md:flex lg:justify-end" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1, duration: 0.9 }}>
-              <div className="border-l border-line-strong pl-6 flex gap-10 items-end">
+            <motion.div className="pointer-events-auto hidden md:flex lg:justify-end" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3, duration: 1 }}>
+              <Link to={`/motorcycles/${bike.slug}`} data-cursor="View" className="group flex items-end gap-6 border-l border-white/20 pl-6">
                 <div>
-                  <p className="eyebrow !text-[10px]">On stage</p>
-                  <p className="display text-3xl mt-1">{bike.brand} {bike.name}</p>
-                  <div className="mt-3 flex gap-2">
-                    {bike.colors.map((c) => (
-                      <button key={c.hex} onClick={() => setColor(c.hex)} title={c.name} aria-label={`Paint ${c.name}`}
-                        className={`h-5 w-5 border transition-transform ${paint === c.hex ? 'border-fg scale-110' : 'border-line-strong hover:scale-110'}`} style={{ background: c.hex }} />
-                    ))}
-                  </div>
+                  <p className="eyebrow !text-[10px]">In frame</p>
+                  <p className="display text-3xl mt-1 group-hover:text-signal transition-colors">{bike.brand} {bike.name}</p>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-8 gap-y-2 font-mono text-[11px]">
-                  <dt className="text-dim">ENGINE</dt><dd className="text-fg">{bike.engineCc} CC</dd>
-                  {bike.power && <><dt className="text-dim">POWER</dt><dd className="text-fg">{bike.power.split('@')[0].trim()}</dd></>}
-                  {bike.torque && <><dt className="text-dim">TORQUE</dt><dd className="text-fg">{bike.torque.split('@')[0].trim()}</dd></>}
-                  <dt className="text-dim">CLASS</dt><dd className="text-fg uppercase">{bike.category}</dd>
-                </dl>
-              </div>
+                <p className="font-mono text-[11px] text-mute pb-1">{bike.engineCc} CC{bike.power ? ` · ${bike.power.split('@')[0].trim()}` : ''}</p>
+              </Link>
             </motion.div>
           )}
         </div>
         <div className="mt-10 hidden sm:flex items-center justify-between font-mono text-[10px] tracking-[0.2em] text-dim">
-          <span>DRAG TO ROTATE</span>
+          <span>{bike?.imageCredit ? `PHOTO · ${bike.imageCredit.toUpperCase()}` : 'MOVE YOUR CURSOR'}</span>
           <span className="flex items-center gap-3">SCROLL <span className="relative h-px w-16 bg-line-strong overflow-hidden"><span className="absolute inset-y-0 w-1/4 bg-signal" style={{ animation: 'scan 2.2s ease-in-out infinite' }} /></span></span>
+        </div>
+      </motion.div>
+    </section>
+  )
+}
+
+/* ───────────────────────── MARQUEE ───────────────────────── */
+function Marquee({ items }: { items: string[] }) {
+  if (!items.length) return null
+  const row = [...items, ...items, ...items, ...items]
+  return (
+    <div className="relative border-y border-line overflow-hidden py-6 sm:py-8 select-none" aria-hidden>
+      <div className="flex w-max" style={{ animation: 'marquee 38s linear infinite' }}>
+        {[0, 1].map((k) => (
+          <div key={k} className="flex shrink-0">
+            {row.map((b, i) => (
+              <span key={i} className="display text-5xl sm:text-7xl px-8 flex items-center gap-8 text-transparent [-webkit-text-stroke:1px_var(--color-line-strong)]">
+                {b}<span className="h-2 w-2 bg-signal inline-block" />
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* ───────────────────────── SHOWROOM (horizontal scroll) ───────────────────────── */
+function ShowroomPanel({ bike, i, total }: { bike: Motorcycle; i: number; total: number }) {
+  return (
+    <article className="relative shrink-0 w-[86vw] sm:w-[72vw] lg:w-[64vw] h-[68svh] lg:h-[58vh] snap-center group">
+      <Link to={`/motorcycles/${bike.slug}`} data-cursor="View" className="absolute inset-0 block overflow-hidden">
+        <BikePhoto bike={bike} className="absolute inset-0 transition-transform duration-[1.4s] ease-out-expo group-hover:scale-[1.04]" sizes="(min-width:1024px) 64vw, 86vw" />
+        <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/30 to-transparent" />
+        <div className="absolute left-5 right-5 sm:left-8 sm:right-8 bottom-6 sm:bottom-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div>
+            <p className="font-mono text-[11px] tracking-[0.18em] text-fg/60">{String(i + 1).padStart(2, '0')} / {String(total).padStart(2, '0')} · {bike.category.toUpperCase()}</p>
+            <p className="eyebrow mt-4 !text-fg/70">{bike.brand}</p>
+            <h3 className="display text-6xl sm:text-8xl lg:text-[110px] leading-[0.85] mt-1">{bike.name}</h3>
+            {bike.tagline && <p className="mt-3 text-fg/75 max-w-md">{bike.tagline}</p>}
+          </div>
+          <dl className="grid grid-cols-3 gap-6 font-mono shrink-0">
+            {[['CC', bike.engineCc], ['POWER', bike.power?.split('@')[0].trim()], ['TORQUE', bike.torque?.split('@')[0].trim()]].map(([k, v]) => (
+              <div key={k as string}><dt className="text-[10px] text-fg/50 tracking-widest">{k}</dt><dd className="mt-1 text-sm">{v ?? '—'}</dd></div>
+            ))}
+          </dl>
+        </div>
+        {bike.imageCredit && <p className="absolute right-3 top-3 font-mono text-[9px] tracking-wider text-fg/50 bg-ink-950/50 px-1.5 py-0.5">© {bike.imageCredit}</p>}
+      </Link>
+    </article>
+  )
+}
+
+function Showroom({ bikes, loading }: { bikes: Motorcycle[]; loading: boolean }) {
+  const ref = useRef<HTMLElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const [dist, setDist] = useState(0)
+  const [desktop, setDesktop] = useState(false)
+  useEffect(() => {
+    const measure = () => {
+      setDesktop(window.matchMedia('(min-width: 1024px)').matches)
+      if (track.current) setDist(Math.max(0, track.current.scrollWidth - window.innerWidth))
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [bikes.length])
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
+  const x = useTransform(scrollYProgress, [0, 1], [0, -dist])
+  const bar = useTransform(scrollYProgress, [0, 1], ['0%', '100%'])
+
+  const header = (
+    <div className="container-x flex items-end justify-between gap-6 mb-8">
+      <div>
+        <p className="eyebrow mb-4">The showroom</p>
+        <h2 className="display text-5xl sm:text-7xl"><SplitText text={'Machines we\nregister'} /></h2>
+      </div>
+      <div className="hidden sm:block"><ButtonLink to="/motorcycles" variant="outline" arrow>Full catalogue</ButtonLink></div>
+    </div>
+  )
+  if (loading) return <section className="py-24">{header}<div className="container-x"><Skeleton className="h-[60vh]" /></div></section>
+  if (!bikes.length) return null
+
+  if (!desktop) {
+    return (
+      <section className="py-24" aria-label="Showroom">
+        {header}
+        <div className="flex gap-4 overflow-x-auto snap-x snap-mandatory px-5 pb-4 [scrollbar-width:none]">
+          {bikes.map((b, i) => <ShowroomPanel key={b.id} bike={b} i={i} total={bikes.length} />)}
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section ref={ref} aria-label="Showroom" style={{ height: `calc(100vh + ${dist}px)` }} className="relative">
+      <div className="sticky top-0 h-screen flex flex-col justify-center overflow-hidden pt-16">
+        {header}
+        <motion.div ref={track} style={{ x }} className="flex gap-6 pl-[max(48px,calc((100vw-1360px)/2+48px))] pr-12 will-change-transform">
+          {bikes.map((b, i) => <ShowroomPanel key={b.id} bike={b} i={i} total={bikes.length} />)}
+        </motion.div>
+        <div className="container-x mt-8"><div className="h-px bg-line relative"><motion.div className="absolute inset-y-0 left-0 bg-signal" style={{ width: bar }} /></div></div>
+      </div>
+    </section>
+  )
+}
+
+/* ───────────────────────── BY THE NUMBERS ───────────────────────── */
+function Numbers({ bike }: { bike?: Motorcycle }) {
+  if (!bike) return null
+  const stats = [
+    { v: bike.engineCc, unit: 'cc', k: 'Displacement' },
+    { v: num(bike.power), unit: bike.power?.match(/PS|bhp|kW|hp/i)?.[0] ?? '', k: 'Peak power' },
+    { v: num(bike.torque), unit: 'Nm', k: 'Peak torque' },
+    { v: num(bike.weight), unit: 'kg', k: 'Kerb weight' },
+  ].filter((s) => Number.isFinite(s.v))
+  return (
+    <section className="relative py-24 sm:py-32 overflow-hidden">
+      <div className="container-x grid lg:grid-cols-[0.8fr_1.2fr] gap-12 items-end">
+        <Reveal>
+          <p className="eyebrow mb-4">By the numbers</p>
+          <h2 className="display text-5xl sm:text-7xl">{bike.brand}<br /><span className="text-mute">{bike.name}</span></h2>
+          <p className="mt-6 text-sm text-mute max-w-sm">Manufacturer-published figures. Every model in the catalogue carries its full specification sheet.</p>
+        </Reveal>
+        <dl className="grid grid-cols-2 border-t border-l border-line">
+          {stats.map((s) => (
+            <div key={s.k} className="border-r border-b border-line p-6 sm:p-8 group hover:bg-ink-900 transition-colors">
+              <dt className="eyebrow !text-[10px]">{s.k}</dt>
+              <dd className="mt-4 flex items-baseline gap-2">
+                <span className="display text-6xl sm:text-8xl group-hover:text-signal transition-colors duration-500"><Counter to={s.v % 1 >= 0.05 ? s.v : Math.round(s.v)} decimals={s.v % 1 >= 0.05 ? 1 : 0} /></span>
+                <span className="font-mono text-sm text-mute">{s.unit}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  )
+}
+
+/* ───────────────────────── WHY (split screen, sticky photo) ───────────────────────── */
+const WHY = [
+  { t: 'Secure registration', d: 'Encrypted sessions, hashed credentials and role-based access. Your records are visible only to you and authorised registry officers.' },
+  { t: 'Digital documentation', d: 'Upload invoices, ID, address proof and insurance as PDF, JPG or PNG. Files are validated and stored privately — never on a public URL.' },
+  { t: 'Registration tracking', d: 'Every application gets a unique ID. Follow it through verification to decision on a live timeline — no phone calls needed.' },
+  { t: 'Online management', d: 'Replace rejected documents, download receipts and see every status change and officer remark from one dashboard.' },
+]
+
+function Why({ bike }: { bike?: Motorcycle }) {
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const imgY = useTransform(scrollYProgress, [0, 1], ['-8%', '8%'])
+  const clip = useTransform(scrollYProgress, [0, 0.3], ['inset(18% 12% 18% 12%)', 'inset(0% 0% 0% 0%)'])
+  return (
+    <section ref={ref} className="relative border-y border-line" aria-labelledby="why-h">
+      <div className="grid lg:grid-cols-2">
+        <div className="relative h-[60svh] lg:h-auto lg:min-h-screen">
+          <motion.div className="lg:sticky lg:top-0 h-full lg:h-screen overflow-hidden" style={{ clipPath: clip }}>
+            <motion.div className="absolute -inset-y-[10%] inset-x-0" style={{ y: imgY }}>
+              {bike ? <BikePhoto bike={bike} className="h-full w-full" sizes="(min-width:1024px) 50vw, 100vw" /> : <div className="h-full grid-bg" />}
+            </motion.div>
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-ink-950/60" />
+            <p className="absolute left-6 bottom-6 display text-[18vw] lg:text-[9vw] leading-none text-white/90 mix-blend-overlay">01—04</p>
+          </motion.div>
+        </div>
+        <div className="px-5 sm:px-12 lg:px-16 py-20 lg:py-32">
+          <p className="eyebrow mb-4">Why register with us</p>
+          <h2 id="why-h" className="display text-5xl sm:text-7xl"><SplitText text={'Paperwork,\nengineered out.'} /></h2>
+          <ol className="mt-16">
+            {WHY.map((w, i) => (
+              <Reveal key={w.t} delay={i * 0.05}>
+                <li className="group grid grid-cols-[56px_1fr] gap-4 border-t border-line py-10 last:border-b">
+                  <span className="font-mono text-xs text-dim pt-3 group-hover:text-signal transition-colors">0{i + 1}</span>
+                  <div>
+                    <h3 className="display text-4xl sm:text-5xl transition-transform duration-500 ease-out-expo group-hover:translate-x-2">{w.t}</h3>
+                    <p className="mt-4 text-mute leading-relaxed max-w-md">{w.d}</p>
+                  </div>
+                </li>
+              </Reveal>
+            ))}
+          </ol>
         </div>
       </div>
     </section>
   )
 }
 
-/** Mounts its 3D preview only while visible, keeping WebGL contexts to a minimum. */
-function useInView<T extends Element>() {
-  const ref = useRef<T>(null)
-  const [inView, setInView] = useState(false)
-  useEffect(() => {
-    if (!ref.current) return
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { rootMargin: '200px' })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [])
-  return { ref, inView }
-}
-
-function BikeCard({ bike, index }: { bike: Motorcycle; index: number }) {
-  const { ref, inView } = useInView<HTMLDivElement>()
-  const [hover, setHover] = useState(false)
-  return (
-    <Reveal delay={index * 0.08}>
-      <article className="group relative border border-line bg-ink-900 hover:border-line-strong transition-colors" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-        <div ref={ref} className="relative aspect-[4/3] border-b border-line">
-          {inView ? (
-            <Suspense fallback={<Skeleton className="absolute inset-0" />}>
-              <Preview color={bike.colors[0]?.hex ?? '#888'} style={bike.bodyStyle} modelUrl={bike.modelUrl} active={hover} />
-            </Suspense>
-          ) : <Skeleton className="absolute inset-0" />}
-          <span className="absolute left-4 top-4 font-mono text-[10.5px] tracking-[0.16em] text-dim">0{index + 1}</span>
-          <span className="absolute right-4 top-4 border border-line-strong px-2 py-1 font-mono text-[10px] tracking-[0.16em] text-mute uppercase bg-ink-950/60">{bike.category}</span>
-        </div>
-        <div className="p-6">
-          <p className="eyebrow !text-[10px]">{bike.brand}</p>
-          <h3 className="display text-4xl mt-1">{bike.name}</h3>
-          {bike.tagline && <p className="mt-2 text-sm text-mute">{bike.tagline}</p>}
-          <dl className="mt-6 grid grid-cols-3 border-t border-line pt-4 font-mono">
-            <div><dt className="text-[10px] text-dim tracking-widest">ENGINE</dt><dd className="mt-1 text-sm">{bike.engineCc} cc</dd></div>
-            <div><dt className="text-[10px] text-dim tracking-widest">POWER</dt><dd className="mt-1 text-sm">{bike.power?.split('@')[0].trim() || '—'}</dd></div>
-            <div><dt className="text-[10px] text-dim tracking-widest">WEIGHT</dt><dd className="mt-1 text-sm">{bike.weight?.replace(/ wet| dry/, '') || '—'}</dd></div>
-          </dl>
-          <Link to={`/motorcycles/${bike.slug}`} className="mt-6 inline-flex items-center gap-3 font-display uppercase tracking-[0.14em] text-[15px] text-fg group-hover:text-signal transition-colors">
-            Explore details <span className="transition-transform group-hover:translate-x-1">→</span>
-          </Link>
-        </div>
-      </article>
-    </Reveal>
-  )
-}
-
-const WHY = [
-  { t: 'Secure registration', d: 'Encrypted sessions, hashed credentials and role-based access. Your records are visible only to you and authorised registry officers.',
-    i: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4" /> },
-  { t: 'Digital documentation', d: 'Upload invoices, ID, address proof and insurance as PDF, JPG or PNG. Files are validated and stored privately — never on a public URL.',
-    i: <path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6" /> },
-  { t: 'Registration tracking', d: 'Every application gets a unique ID. Follow it through verification to decision on a live timeline — no phone calls needed.',
-    i: <path d="M4 12h4l3-7 4 14 3-7h2" /> },
-  { t: 'Online management', d: 'Replace rejected documents, download receipts and see every status change and officer remark from one dashboard.',
-    i: <path d="M4 5h16v14H4zM4 9h16M8 13h4M8 16h7" /> },
-]
-
+/* ───────────────────────── PROCESS (sticky storytelling) ───────────────────────── */
 const STEPS = [
   ['Create an account', 'Sign up with your email and mobile number, then confirm the one-time code we send you.'],
   ['Select your motorcycle', 'Enter the brand, model and variant — or pick from the catalogue — with year, capacity and fuel type.'],
@@ -153,107 +280,112 @@ const STEPS = [
   ['Track application status', 'Watch verification progress, respond to remarks and download your receipt when approved.'],
 ]
 
-export default function Home() {
-  const featured = useApi<{ motorcycles: Motorcycle[] }>('/motorcycles?featured=1')
-  const content = useApi<{ content: Record<string, string> }>('/content')
-  const c = content.data?.content ?? {}
-  const bikes = featured.data?.motorcycles ?? []
+function StepItem({ i, t, d, onActive }: { i: number; t: string; d: string; onActive: (i: number) => void }) {
+  const ref = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (!ref.current) return
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && onActive(i), { rootMargin: '-45% 0px -45% 0px' })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [i, onActive])
+  return (
+    <li ref={ref} className="min-h-[38vh] lg:min-h-[52vh] flex flex-col justify-center border-b border-line py-10">
+      <span className="font-mono text-xs text-signal lg:hidden">STEP 0{i + 1}</span>
+      <h3 className="display text-4xl sm:text-6xl mt-2">{t}</h3>
+      <p className="mt-4 text-mute max-w-md leading-relaxed">{d}</p>
+    </li>
+  )
+}
+
+function Process() {
+  const [active, setActive] = useState(0)
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start center', 'end center'] })
+  const fill = useTransform(scrollYProgress, [0, 1], ['0%', '100%'])
+  return (
+    <section id="process" ref={ref} className="scroll-mt-20 relative" aria-labelledby="process-h">
+      <div className="container-x grid lg:grid-cols-[1fr_1fr] gap-10 lg:gap-20">
+        <div className="lg:sticky lg:top-0 lg:h-screen flex flex-col justify-center pt-24 lg:pt-0">
+          <p className="eyebrow mb-4">How it works</p>
+          <h2 id="process-h" className="display text-5xl sm:text-7xl">Six steps.<br /><span className="text-mute">One portal.</span></h2>
+          <div className="hidden lg:flex items-end gap-6 mt-14">
+            <div className="relative h-[220px] w-[200px] overflow-hidden">
+              {STEPS.map((_, i) => (
+                <motion.span key={i} className="absolute inset-0 display font-extrabold text-[220px] leading-[0.82] text-signal"
+                  initial={false} animate={{ y: i === active ? '0%' : i < active ? '-100%' : '100%', opacity: i === active ? 1 : 0 }} transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}>
+                  0{i + 1}
+                </motion.span>
+              ))}
+            </div>
+            <div className="pb-6 w-40">
+              <p className="font-mono text-[11px] text-dim">STEP {active + 1} OF {STEPS.length}</p>
+              <div className="mt-3 h-px bg-line relative"><motion.div className="absolute inset-y-0 left-0 bg-signal" style={{ width: fill }} /></div>
+            </div>
+          </div>
+          <div className="mt-10"><Magnetic><ButtonLink to="/register" arrow>Start now</ButtonLink></Magnetic></div>
+        </div>
+        <ol className="lg:py-[24vh]">
+          {STEPS.map(([t, d], i) => <StepItem key={t} i={i} t={t} d={d} onActive={setActive} />)}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+/* ───────────────────────── TRACK CTA (full-screen photo) ───────────────────────── */
+function TrackCta({ bike }: { bike?: Motorcycle }) {
   const nav = useNavigate()
   const [trackId, setTrackId] = useState('')
+  const ref = useRef<HTMLElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const y: MotionValue<string> = useTransform(scrollYProgress, [0, 1], ['-12%', '12%'])
+  return (
+    <section ref={ref} className="relative min-h-[90svh] flex items-end overflow-hidden grain">
+      <motion.div className="absolute -inset-y-[14%] inset-x-0" style={{ y }}>
+        {bike ? <BikePhoto bike={bike} className="h-full w-full" sizes="100vw" /> : <div className="h-full grid-bg" />}
+      </motion.div>
+      <div className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/75 to-ink-950/30" />
+      <div className="relative z-[2] container-x pb-20 sm:pb-28 w-full grid lg:grid-cols-2 gap-10 items-end">
+        <div>
+          <p className="eyebrow mb-4">Already applied?</p>
+          <h2 className="display text-6xl sm:text-8xl lg:text-9xl"><SplitText text={'Track your\napplication'} /></h2>
+        </div>
+        <Reveal delay={0.1}>
+          <form onSubmit={(e) => { e.preventDefault(); if (trackId.trim()) nav(`/track?id=${encodeURIComponent(trackId.trim())}`) }} className="flex flex-col sm:flex-row gap-3">
+            <label className="sr-only" htmlFor="home-track">Application ID</label>
+            <input id="home-track" value={trackId} onChange={(e) => setTrackId(e.target.value)} placeholder="VMR-2026-XXXXXX"
+              className="w-full sm:flex-1 h-14 bg-ink-950/70 backdrop-blur-md border border-white/20 px-5 font-mono tracking-[0.12em] uppercase text-fg placeholder:text-dim outline-none focus:border-signal" />
+            <Magnetic><Button type="submit" size="lg" variant="light" arrow className="w-full sm:w-auto">Track</Button></Magnetic>
+          </form>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
+export default function Home() {
+  const all = useApi<{ motorcycles: Motorcycle[] }>('/motorcycles')
+  const content = useApi<{ content: Record<string, string> }>('/content')
+  const c = content.data?.content ?? {}
+  const bikes = all.data?.motorcycles ?? []
+  const featured = bikes.filter((b) => b.isFeatured)
+  const withPhoto = (list: Motorcycle[]) => list.filter((b) => b.imageUrl)
+  const pool = withPhoto(featured).length ? withPhoto(featured) : withPhoto(bikes).length ? withPhoto(bikes) : featured.length ? featured : bikes
+  const pick = (i: number) => pool[i % Math.max(1, pool.length)]
+  const brands = Array.from(new Set(bikes.map((b) => b.brand)))
 
   return (
     <>
       {c.announcement && (
         <div className="fixed top-16 sm:top-[72px] inset-x-0 z-40 bg-signal text-black text-center text-[13px] font-medium py-2 px-4">{c.announcement}</div>
       )}
-      <Hero bike={bikes[0]} content={c} />
-
-      {/* Featured */}
-      <section className="relative py-24 sm:py-32" aria-labelledby="featured-h">
-        <div className="container-x">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
-            <Reveal>
-              <p className="eyebrow mb-4">Showroom</p>
-              <h2 id="featured-h" className="display text-5xl sm:text-7xl">Featured<br />motorcycles</h2>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <ButtonLink to="/motorcycles" variant="outline" arrow>Full catalogue</ButtonLink>
-            </Reveal>
-          </div>
-          {featured.loading ? (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="aspect-[4/5]" />)}</div>
-          ) : bikes.length ? (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">{bikes.map((b, i) => <BikeCard key={b.id} bike={b} index={i} />)}</div>
-          ) : (
-            <p className="text-mute border border-dashed border-line-strong p-10 text-center">The showroom is being prepared. Check back soon.</p>
-          )}
-        </div>
-      </section>
-
-      {/* Why */}
-      <section className="border-y border-line bg-ink-900/40" aria-labelledby="why-h">
-        <div className="container-x py-24 sm:py-32">
-          <Reveal className="max-w-3xl mb-16">
-            <p className="eyebrow mb-4">Why register with us</p>
-            <h2 id="why-h" className="display text-5xl sm:text-7xl">Paperwork,<br /><span className="text-mute">engineered out.</span></h2>
-          </Reveal>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 border-t border-line">
-            {WHY.map((w, i) => (
-              <Reveal key={w.t} delay={i * 0.08} className={`py-10 sm:pr-8 ${i > 0 ? 'lg:pl-8 lg:border-l' : ''} ${i % 2 === 1 ? 'sm:pl-8 sm:border-l lg:border-l' : ''} border-line border-b lg:border-b-0`}>
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--color-signal)" strokeWidth="1.4" strokeLinejoin="round">{w.i}</svg>
-                <h3 className="display text-3xl mt-8">{w.t}</h3>
-                <p className="mt-3 text-sm text-mute leading-relaxed">{w.d}</p>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Process */}
-      <section id="process" className="scroll-mt-20" aria-labelledby="process-h">
-        <div className="container-x py-24 sm:py-32 grid lg:grid-cols-[0.9fr_1.1fr] gap-14">
-          <div className="lg:sticky lg:top-32 self-start">
-            <Reveal>
-              <p className="eyebrow mb-4">How it works</p>
-              <h2 id="process-h" className="display text-5xl sm:text-7xl">Six steps.<br />One portal.</h2>
-              <p className="mt-6 text-mute max-w-md leading-relaxed">From account to approval, every step happens online and every change is recorded against your application.</p>
-              <div className="mt-8"><ButtonLink to="/register" arrow>Start now</ButtonLink></div>
-            </Reveal>
-          </div>
-          <ol className="border-t border-line">
-            {STEPS.map(([t, d], i) => (
-              <Reveal key={t} delay={0.04 * i}>
-                <li className="group grid grid-cols-[72px_1fr] sm:grid-cols-[110px_1fr] gap-4 border-b border-line py-8">
-                  <span className="display text-5xl sm:text-6xl text-line-strong group-hover:text-signal transition-colors duration-500">0{i + 1}</span>
-                  <div>
-                    <h3 className="display text-3xl">{t}</h3>
-                    <p className="mt-2 text-sm text-mute leading-relaxed max-w-lg">{d}</p>
-                  </div>
-                </li>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* Track CTA */}
-      <section className="relative overflow-hidden border-t border-line">
-        <div className="absolute inset-0 grid-bg opacity-60" />
-        <div className="relative container-x py-24 sm:py-28 grid lg:grid-cols-2 gap-10 items-end">
-          <Reveal>
-            <p className="eyebrow mb-4">Already applied?</p>
-            <h2 className="display text-5xl sm:text-7xl">Track your<br />application</h2>
-          </Reveal>
-          <Reveal delay={0.1}>
-            <form onSubmit={(e) => { e.preventDefault(); if (trackId.trim()) nav(`/track?id=${encodeURIComponent(trackId.trim())}`) }} className="flex flex-col sm:flex-row gap-3">
-              <label className="sr-only" htmlFor="home-track">Application ID</label>
-              <input id="home-track" value={trackId} onChange={(e) => setTrackId(e.target.value)} placeholder="VMR-2026-XXXXXX"
-                className="w-full sm:flex-1 h-14 bg-ink-950 border border-line-strong px-5 font-mono tracking-[0.12em] uppercase text-fg placeholder:text-dim outline-none focus:border-signal" />
-              <Button type="submit" size="lg" variant="light" arrow>Track</Button>
-            </form>
-          </Reveal>
-        </div>
-      </section>
+      <Hero bike={pick(0)} content={c} />
+      <Marquee items={brands} />
+      <Showroom bikes={featured.length ? featured : bikes} loading={all.loading} />
+      <Numbers bike={pick(0)} />
+      <Why bike={pick(1)} />
+      <Process />
+      <TrackCta bike={pick(2)} />
     </>
   )
 }

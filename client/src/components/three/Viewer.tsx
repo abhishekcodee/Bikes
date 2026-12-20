@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { BikeModel } from './BikeModel'
 import { Studio } from './Studio'
 import { CanvasLoader } from './CanvasLoader'
-import type { BikeColor, BodyStyle } from '../../lib/types'
+import type { BikeColor } from '../../lib/types'
 
 const VIEWS = {
   '3/4': { pos: [3.6, 1.5, 3.6], target: [0, 0.55, 0] },
@@ -20,7 +20,7 @@ type ViewName = keyof typeof VIEWS
  * Full interactive viewer: drag/touch to orbit, wheel/pinch or buttons to zoom,
  * preset camera angles with smooth transitions, live paint changes and auto-rotate.
  */
-export default function Viewer({ colors, style, modelUrl, compact = false }: { colors: BikeColor[]; style: BodyStyle; modelUrl?: string | null; compact?: boolean }) {
+export default function Viewer({ colors, modelUrl, compact = false, onError }: { colors: BikeColor[]; modelUrl: string; compact?: boolean; onError?: () => void }) {
   const controls = useRef<CameraControls>(null)
   const [color, setColor] = useState(colors[0]?.hex ?? '#E8501A')
   const [view, setView] = useState<ViewName>('3/4')
@@ -40,11 +40,11 @@ export default function Viewer({ colors, style, modelUrl, compact = false }: { c
   const zoom = (d: number) => controls.current?.dolly(d, true)
 
   return (
-    <div className="relative h-full w-full select-none">
+    <div className="relative h-full w-full select-none" data-cursor="Drag">
       <Canvas shadows dpr={[1, 1.75]} camera={{ position: [3.6, 1.5, 3.6], fov: 35 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
         <Suspense fallback={<CanvasLoader />}>
           <Studio />
-          <BikeModel url={modelUrl} color={color} style={style} />
+          <BikeModel url={modelUrl} color={color} onError={onError} />
           <AutoSpin enabled={spin} controls={controls} />
         </Suspense>
         <CameraControls ref={controls} makeDefault minDistance={1.6} maxDistance={7} maxPolarAngle={Math.PI / 2 - 0.04} smoothTime={0.45}
