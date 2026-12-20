@@ -42,7 +42,11 @@ export function Footer() {
       <div className="border-t border-line">
         <div className="container-x py-5 flex flex-col sm:flex-row justify-between gap-2 font-mono text-[10.5px] tracking-[0.16em] text-dim uppercase">
           <span>© {new Date().getFullYear()} VANTA Registry</span>
-          <span>Secure document handling · Encrypted sessions</span>
+          <span className="flex flex-wrap gap-x-5 gap-y-2">
+            <span>Secure document handling · Encrypted sessions</span>
+            {/* Staff entry point: guests are sent to sign in, non-admins back to their dashboard (see RequireAuth). */}
+            <Link className="text-mute hover:text-accent transition-colors" to="/admin">Admin panel →</Link>
+          </span>
         </div>
       </div>
     </footer>
