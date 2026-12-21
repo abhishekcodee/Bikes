@@ -29,6 +29,8 @@ export const config = {
   // 'db' keeps uploads (photos, models, applicant documents) in Postgres, for hosts whose disk is wiped on restart.
   fileStorage: env.FILE_STORAGE === 'db' ? 'db' : 'disk',
   trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : isProd ? 1 : 0,
+  // Brevo transactional email over HTTPS (works where outbound SMTP ports are blocked, e.g. Render free).
+  brevoApiKey: env.BREVO_API_KEY,
   smtp: {
     host: env.SMTP_HOST,
     port: Number(env.SMTP_PORT || 587),
@@ -61,11 +63,11 @@ export const config = {
 };
 
 export const features = {
-  email: Boolean(config.smtp.host),
+  email: Boolean(config.brevoApiKey || config.smtp.host),
   sms: Boolean(config.twilio.sid && config.twilio.token && config.twilio.from),
   payments: Boolean(config.razorpay.keyId && config.razorpay.keySecret && config.razorpay.webhookSecret),
 };
 
 // Sign-up codes need email. A production server without SMTP opens sign-up without the code (so the site is usable),
-// and codes switch back on by themselves once SMTP_HOST is set. Locally, codes are printed to the console instead.
+// and codes switch back on by themselves once BREVO_API_KEY or SMTP_HOST is set. Locally, codes are printed to the console instead.
 export const emailCodes = !config.isProd || features.email;

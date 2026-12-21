@@ -3,7 +3,7 @@ import { config, features } from '../config.js';
 import { HttpError } from './errors.js';
 
 let transport = null;
-if (features.email) {
+if (features.email && !config.brevoApiKey) {
   transport = nodemailer.createTransport({
     host: config.smtp.host,
     port: config.smtp.port,
@@ -24,12 +24,42 @@ function layout(title, bodyHtml) {
   </table></td></tr></table></body></html>`;
 }
 
+/** "Name <addr@x>" or "addr@x" → Brevo's sender object. */
+function parseFrom(from) {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  return m ? { name: m[1].replace(/^"|"$/g, '') || undefined, email: m[2].trim() } : { email: from.trim() };
+}
+
+async function sendViaBrevo({ to, subject, text, html }) {
+  let res;
+  try {
+    res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: { 'api-key': config.brevoApiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ sender: parseFrom(config.smtp.from), to: [{ email: to }], subject, htmlContent: html, textContent: text }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (err) {
+    console.error('[mail] Brevo unreachable:', err.message);
+    throw new HttpError(502, 'The email service could not be reached. Try again in a minute.', 'EMAIL_FAILED');
+  }
+  if (!res.ok) {
+    // Log Brevo's reason (e.g. unverified sender) without echoing it to users.
+    console.error('[mail] Brevo rejected the message:', res.status, (await res.text()).slice(0, 300));
+    throw new HttpError(502, 'The email could not be sent. Try again later.', 'EMAIL_FAILED');
+  }
+}
+
 /**
  * Sends a transactional email. In development without SMTP configured the message is
  * printed to the server console so the flow can be exercised locally. In production a
  * missing SMTP configuration is an error — we never report a send that did not happen.
  */
 export async function sendMail({ to, subject, title, html, text }) {
+  if (config.brevoApiKey) {
+    await sendViaBrevo({ to, subject, text, html: layout(title || subject, html) });
+    return { dev: false };
+  }
   if (!transport) {
     if (config.isProd) throw new HttpError(503, 'Email delivery is not configured on this server.', 'EMAIL_UNAVAILABLE');
     console.log(`\n[dev-mail] To: ${to}\n[dev-mail] Subject: ${subject}\n[dev-mail] ${text}\n`);

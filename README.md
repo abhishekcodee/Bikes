@@ -236,7 +236,9 @@ npm run dev                 # http://localhost:5173
 
 Without SMTP configured in development, OTP codes and status emails are **printed in the API console**
 (`[dev-mail] …`). In production without SMTP, sign-up skips the email code so the site stays usable (accounts are
-signed in straight away) and password reset returns 503; setting `SMTP_HOST` switches sign-up codes back on by itself.
+signed in straight away) and password reset returns 503; setting `BREVO_API_KEY` (Brevo's HTTPS API, for hosts
+that block SMTP such as Render free) or `SMTP_HOST` switches sign-up codes back on by itself. `MAIL_FROM` must be a sender
+verified with the provider.
 
 ## 9. Deployment
 

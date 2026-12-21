@@ -29,6 +29,8 @@ services:
       # Without a disk (free plan), use FILE_STORAGE=db and drop the disk block below.
       - key: FILE_STORAGE
         value: disk
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_USER
